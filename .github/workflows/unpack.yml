@@ -1,0 +1,42 @@
+name: Распаковка архива
+
+# Достаточно загрузить в корень репозитория файл metrobrowser.zip:
+# workflow распакует его, закоммитит исходники и запустит все сборки.
+on:
+  push:
+    branches: [main]
+    paths: ['metrobrowser.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Распаковка
+        run: |
+          unzip -o metrobrowser.zip -d .
+          rm -f metrobrowser.zip
+          ls -1
+
+      - name: Коммит исходников
+        run: |
+          git config user.name "metrobrowser-bot"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Исходники Metrobrowser из архива" || echo "нет изменений"
+          git push
+
+      - name: Запуск сборок
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run pages.yml --ref main || true
+          gh workflow run windows.yml --ref main || true
+          gh workflow run android.yml --ref main || true
+          gh workflow run ios.yml --ref main || true
