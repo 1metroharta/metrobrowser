@@ -1,11 +1,11 @@
 name: Сайт (GitHub Pages)
 
+# Публикация сайта из папки docs/.
+# Перед первым запуском включите Pages: Settings → Pages → Source: GitHub Actions.
 on:
   push:
     branches: [main]
-    paths:
-      - 'docs/**'
-      - '.github/workflows/pages.yml'
+    paths: ['READY', 'docs/**']
   workflow_dispatch:
 
 permissions:
@@ -24,22 +24,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Клонирование
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Настройка Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Иконки
         run: node tools/make-icons.mjs
 
-      - name: Упаковка сайта
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
 
-      - name: Публикация
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4

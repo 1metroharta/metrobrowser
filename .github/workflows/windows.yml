@@ -1,15 +1,11 @@
 name: Windows EXE
 
+# Запуск: добавление файла READY (или вручную из вкладки Actions), чтобы
+# сборка не стартовала на промежуточных коммитах.
 on:
   push:
     branches: [main]
-    paths:
-      - 'app/**'
-      - 'desktop/**'
-      - 'tools/**'
-      - 'build/**'
-      - 'package.json'
-      - '.github/workflows/windows.yml'
+    paths: ['READY']
   workflow_dispatch:
 
 permissions:
@@ -47,6 +43,6 @@ jobs:
           name: Metrobrowser для Windows 1.0.0
           body: |
             Установщик и портативная версия для Windows 10/11 (x64).
-            Файл не подписан сертификатом: SmartScreen может предупредить.
+            Файл не подписан: SmartScreen может предупредить.
             Поиск по умолчанию: MetroSearch.
           files: dist/*.exe
