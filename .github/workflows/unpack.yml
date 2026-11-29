@@ -5,7 +5,7 @@ name: Распаковка архива
 on:
   push:
     branches: [main]
-    paths: ['metrobrowser.zip']
+    paths: ['metrobrowser.zip', '.github/workflows/unpack.yml']
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
 
       - name: Распаковка
         run: |
-          unzip -o metrobrowser.zip -d .
+          unzip -o metrobrowser.zip -d . -x '.github/*'
           rm -f metrobrowser.zip
           ls -1
 
