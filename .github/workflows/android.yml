@@ -1,0 +1,57 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Клонирование
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Сборка APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Переименование
+        run: cp android/app/build/outputs/apk/release/app-release.apk metrobrowser.apk
+
+      - name: Артефакт сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: metrobrowser-apk
+          path: metrobrowser.apk
+
+      - name: Публикация в Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.0
+          name: Metrobrowser для Android 1.0.0
+          body: |
+            APK для установки из файла (Android 8.0+).
+            Подпись отладочная — для личной установки этого достаточно.
+            Поиск по умолчанию: MetroSearch.
+          files: metrobrowser.apk

@@ -1,0 +1,67 @@
+name: iOS IPA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Клонирование
+        uses: actions/checkout@v4
+
+      - name: Иконки
+        run: node tools/make-icons.mjs
+
+      - name: XcodeGen
+        run: brew install xcodegen
+
+      - name: Проект Xcode
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Сборка (без подписи)
+        run: |
+          xcodebuild \
+            -project ios/Metrobrowser.xcodeproj \
+            -scheme Metrobrowser \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Упаковка .ipa
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/Metrobrowser.app Payload/
+          zip -qry metrobrowser.ipa Payload
+
+      - name: Артефакт сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: metrobrowser-ipa
+          path: metrobrowser.ipa
+
+      - name: Публикация в Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-v1.0.0
+          name: Metrobrowser для iOS 1.0.0
+          body: |
+            Сборка .ipa без подписи (iOS 15+).
+            Apple не устанавливает неподписанные приложения: подпишите файл
+            своим бесплатным Apple ID через Sideloadly или AltStore,
+            либо пользуйтесь сайтом как PWA («На экран Домой»).
+            Поиск по умолчанию: MetroSearch.
+          files: metrobrowser.ipa

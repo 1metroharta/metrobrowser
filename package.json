@@ -1,0 +1,66 @@
+{
+  "name": "metrobrowser",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Metrobrowser — браузер проекта Metro с поиском MetroSearch",
+  "author": "1metroharta",
+  "license": "MIT",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "serve": "node tools/serve.mjs",
+    "site": "node tools/serve.mjs docs 4173",
+    "icons": "node tools/make-icons.mjs",
+    "dist": "electron-builder --win nsis portable",
+    "dist:linux": "electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "^32.2.6",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.metroharta.metrobrowser",
+    "productName": "Metrobrowser",
+    "copyright": "Metro project",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "app/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Metrobrowser",
+      "artifactName": "Metrobrowser-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Metrobrowser-Portable-${version}.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Network",
+      "target": ["AppImage"],
+      "artifactName": "Metrobrowser-${version}.${ext}"
+    }
+  }
+}

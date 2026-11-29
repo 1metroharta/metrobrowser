@@ -1,0 +1,37 @@
+node_modules/
+dist/
+.ref/
+build-ios/
+.venv/
+__pycache__/
+.logs/
+
+# Иконки генерируются: npm run icons (tools/make-icons.mjs)
+build/icon.png
+docs/icon-192.png
+docs/icon-512.png
+ios/Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
+
+# iOS
+ios/build/
+ios/Metrobrowser.xcodeproj/
+ios/*.xcworkspace/
+ios/Sources/*.xcuserdatad/
+*.ipa
+
+# Сборки
+*.exe
+*.msi
+*.AppImage
+.DS_Store
+Thumbs.db
+*.log
