@@ -1,0 +1,33 @@
+/* Metrobrowser — загрузчик интерфейса.
+   Две части приложения подключаются по порядку: ядро (app/js/core.js)
+   и слой интерфейса (app/js/ui.js). Так файлы остаются небольшими,
+   а порядок выполнения предсказуемым. */
+
+(function () {
+  'use strict';
+
+  const parts = ['./js/core.js', './js/ui.js'];
+
+  function load(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error(`Не удалось загрузить ${src}`));
+      document.head.append(script);
+    });
+  }
+
+  (async () => {
+    try {
+      for (const src of parts) await load(src);
+    } catch (error) {
+      document.body.insertAdjacentHTML(
+        'afterbegin',
+        '<p style="margin:0;padding:14px;background:#d8321f;color:#fff;font:14px sans-serif">' +
+          'Не удалось загрузить интерфейс Metrobrowser. Откройте приложение заново.' +
+          '</p>',
+      );
+    }
+  })();
+})();

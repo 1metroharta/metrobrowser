@@ -1,5 +1,5 @@
 /* Рисует иконки Metrobrowser без сторонних зависимостей:
-   build/icon.png, docs/icon-512.png, docs/icon-192.png и иконку iOS.
+   build/icon.png (512×512), docs/icon-512.png и docs/icon-192.png.
    Логотип: тёмный скруглённый квадрат, белый зигзаг метро и две станции. */
 
 import fs from 'node:fs';
@@ -9,28 +9,30 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SIZE = 512;
-const SS = 3;
+const SS = 3; // суперсэмплинг
 const W = SIZE * SS;
 
-const px = new Uint8Array(W * W * 4);
+const px = new Uint8Array(W * W * 4); // RGBA
 
-function blend(x, y, color, a) {
+function blend(x, y, [r, g, b], a) {
   if (x < 0 || y < 0 || x >= W || y >= W) return;
   const i = (y * W + x) * 4;
+  const src = a;
   const dst = px[i + 3] / 255;
-  const out = a + dst * (1 - a);
+  const out = src + dst * (1 - src);
   if (out <= 0) return;
-  px[i] = Math.round((color[0] * a + px[i] * dst * (1 - a)) / out);
-  px[i + 1] = Math.round((color[1] * a + px[i + 1] * dst * (1 - a)) / out);
-  px[i + 2] = Math.round((color[2] * a + px[i + 2] * dst * (1 - a)) / out);
+  px[i] = Math.round((r * src + px[i] * dst * (1 - src)) / out);
+  px[i + 1] = Math.round((g * src + px[i + 1] * dst * (1 - src)) / out);
+  px[i + 2] = Math.round((b * src + px[i + 2] * dst * (1 - src)) / out);
   px[i + 3] = Math.round(out * 255);
 }
 
+/** Покрытие пикселя фигурой с аналитическим сглаживанием по 3×3 подвыборкам. */
 function fill(shape, color) {
   for (let y = 0; y < W; y += 1) {
     for (let x = 0; x < W; x += 1) {
-      const coverage = shape(x + 0.5, y + 0.5);
-      if (coverage > 0) blend(x, y, color, coverage);
+      const cov = shape(x + 0.5, y + 0.5);
+      if (cov > 0) blend(x, y, color, cov);
     }
   }
 }
@@ -43,8 +45,12 @@ const roundedRect = (cx, cy, half, radius) => (x, y) => {
   return Math.max(0, Math.min(1, radius - d + 0.5));
 };
 
-const circle = (cx, cy, r) => (x, y) => Math.max(0, Math.min(1, r - Math.hypot(x - cx, y - cy) + 0.5));
+const circle = (cx, cy, r) => (x, y) => {
+  const d = Math.hypot(x - cx, y - cy);
+  return Math.max(0, Math.min(1, r - d + 0.5));
+};
 
+/** Толстая линия с круглым концом. */
 const segment = (x1, y1, x2, y2, width) => (x, y) => {
   const vx = x2 - x1;
   const vy = y2 - y1;
@@ -55,10 +61,12 @@ const segment = (x1, y1, x2, y2, width) => (x, y) => {
   return Math.max(0, Math.min(1, width / 2 - d + 0.5));
 };
 
-const S = (value) => (value / 48) * W;
+const S = (value) => (value / 48) * W; // координаты в системе 48×48
 
+// фон
 fill(roundedRect(S(24), S(24), S(24), S(13)), [17, 19, 24]);
 
+// зигзаг
 const line = S(3.4) / 2;
 const points = [
   [S(10), S(31)],
@@ -71,8 +79,12 @@ for (let i = 0; i < points.length - 1; i += 1) {
   fill(segment(points[i][0], points[i][1], points[i + 1][0], points[i + 1][1], line), ink);
 }
 for (const [x, y] of points) fill(circle(x, y, line / 2), ink);
+
+// станции
 fill(circle(S(10), S(31), S(3.4)), [216, 50, 31]);
 fill(circle(S(36), S(17), S(3.4)), [232, 160, 19]);
+
+/* ── Сборка PNG (с даунсэмплингом) ─────────────────────────── */
 
 function downsample(target) {
   const factor = W / target;
@@ -96,11 +108,11 @@ function downsample(target) {
         }
       }
       const o = (y * target + x) * 4;
-      const avg = a / n;
-      out[o] = avg > 0 ? Math.round(r / a) : 0;
-      out[o + 1] = avg > 0 ? Math.round(g / a) : 0;
-      out[o + 2] = avg > 0 ? Math.round(b / a) : 0;
-      out[o + 3] = Math.round(avg * 255);
+      const alphaAvg = a / n;
+      out[o] = alphaAvg > 0 ? Math.round(r / a) : 0;
+      out[o + 1] = alphaAvg > 0 ? Math.round(g / a) : 0;
+      out[o + 2] = alphaAvg > 0 ? Math.round(b / a) : 0;
+      out[o + 3] = Math.round(alphaAvg * 255);
     }
   }
   return out;
@@ -129,8 +141,8 @@ function png(size) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(size, 0);
   header.writeUInt32BE(size, 4);
-  header[8] = 8;
-  header[9] = 6;
+  header[8] = 8; // бит на канал
+  header[9] = 6; // RGBA
   const rows = Buffer.alloc(size * (size * 4 + 1));
   for (let y = 0; y < size; y += 1) {
     rows[y * (size * 4 + 1)] = 0;

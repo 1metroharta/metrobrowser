@@ -28,7 +28,7 @@ ios/*.xcworkspace/
 ios/Sources/*.xcuserdatad/
 *.ipa
 
-# Сборки
+# Сборки и служебное
 *.exe
 *.msi
 *.AppImage

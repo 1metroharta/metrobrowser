@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Metrobrowser</string>
+    <string name="address_hint">Адрес или запрос в MetroSearch</string>
+    <string name="new_tab">Новая вкладка</string>
+    <string name="reload">Обновить</string>
+    <string name="bookmark">Закладка</string>
+    <string name="back">Назад</string>
+    <string name="forward">Вперёд</string>
+    <string name="home">Стартовая страница</string>
+    <string name="tabs">Вкладки</string>
+    <string name="menu">Меню</string>
+</resources>

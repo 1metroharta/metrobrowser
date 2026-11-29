@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metrobrowser — браузер, который знает дорогу</title>
+<meta name="description" content="Metrobrowser — быстрый браузер проекта Metro: вкладки, закладки, история, загрузки и поиск MetroSearch по умолчанию. Windows, Android и iOS.">
+<meta name="theme-color" content="#f6f4ee">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="./icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta property="og:title" content="Metrobrowser">
+<meta property="og:description" content="Браузер проекта Metro. Поиск — MetroSearch. Windows, Android, iOS.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="./icon-512.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="logo" href="./">
+    <img src="./icon-192.png" alt="" width="30" height="30">
+    <span>Metro<b>browser</b></span>
+  </a>
+  <nav class="topbar__nav">
+    <a href="#features">Возможности</a>
+    <a href="#download">Скачать</a>
+    <a href="#metrosearch">MetroSearch</a>
+    <a href="#build">Сборка</a>
+  </nav>
+  <a class="topbar__gh" href="https://github.com/1metroharta/metrobrowser" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+    <span>GitHub</span>
+  </a>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero__grid">
+      <div class="hero__text">
+        <p class="eyebrow"><span class="dot dot--red"></span> Проект Metro · открытый код</p>
+        <h1>Браузер,<br>который знает<br><em>дорогу</em></h1>
+        <p class="lede">
+          Metrobrowser — это вкладки, закладки, история и загрузки в одном спокойном окне.
+          Адресная строка по умолчанию ищет в <b>MetroSearch</b>: без лишних редиректов и баннеров.
+        </p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="#download" data-os-jump>Скачать для <span data-os-name>вашей системы</span></a>
+          <a class="btn btn--ghost" href="https://1metroharta.github.io/metrosearch/" target="_blank" rel="noopener">Открыть MetroSearch</a>
+        </div>
+        <p class="hero__meta">Windows · Android · iOS · сборки в GitHub Actions</p>
+      </div>
+
+      <div class="mock" aria-hidden="true">
+        <div class="mock__tabs">
+          <span class="mock__tab is-active"><i></i>MetroSearch</span>
+          <span class="mock__tab"><i></i>Расписание</span>
+          <span class="mock__tab"><i></i>MetroChat</span>
+        </div>
+        <div class="mock__bar">
+          <span class="mock__nav">‹ › ⟳</span>
+          <span class="mock__omni"><b>MetroSearch</b> куда едем?</span>
+        </div>
+        <div class="mock__page">
+          <div class="mock__brand">Metro<span>Search</span></div>
+          <div class="mock__search"></div>
+          <div class="mock__tabsRow"><b>Веб</b><span>Фото</span><span>Видео</span><span>Новости</span><span>Карты</span></div>
+          <div class="mock__result"><b>Метро: схема линий и маршруты</b><small>metro.example · маршруты, пересадки, время в пути</small></div>
+          <div class="mock__result"><b>Как доехать без пересадок</b><small>wiki.example · короткий разбор маршрута</small></div>
+          <div class="mock__result"><b>Ответ Metro AI</b><small>metro.ai · краткая сводка по запросу</small></div>
+        </div>
+        <div class="mock__line"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip" aria-label="Коротко о браузере">
+    <div class="strip__inner">
+      <div><b>MetroSearch</b><span>поиск по умолчанию</span></div>
+      <div><b>3 платформы</b><span>Windows, Android, iOS</span></div>
+      <div><b>0 телеметрии</b><span>данные остаются у вас</span></div>
+      <div><b>MIT</b><span>открытый исходный код</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <header class="section__head">
+      <h2>Возможности</h2>
+      <p>Всё, что нужно от ежедневного браузера — без подписок и рекламы на стартовой странице.</p>
+    </header>
+    <div class="cards">
+      <article class="card">
+        <span class="card__icon card__icon--red">◧</span>
+        <h3>Вкладки как линии метро</h3>
+        <p>Открывайте сколько нужно, закрывайте средней кнопкой мыши, переключайтесь с клавиатуры. Сессия восстанавливается после перезапуска.</p>
+      </article>
+      <article class="card">
+        <span class="card__icon card__icon--amber">◎</span>
+        <h3>MetroSearch по умолчанию</h3>
+        <p>Запрос из адресной строки уходит в MetroSearch. Движок меняется в настройках, но MetroSearch — родной и первый.</p>
+      </article>
+      <article class="card">
+        <span class="card__icon">★</span>
+        <h3>Закладки и история</h3>
+        <p>Звезда в адресной строке, панель закладок под панелью инструментов, поиск по истории и удаление одним нажатием.</p>
+      </article>
+      <article class="card">
+        <span class="card__icon">↓</span>
+        <h3>Загрузки</h3>
+        <p>Файлы складываются в системную папку «Загрузки», прогресс виден в списке, а не в случайном окне.</p>
+      </article>
+      <article class="card">
+        <span class="card__icon">⌕</span>
+        <h3>Поиск по странице</h3>
+        <p>Ctrl+F, счётчик совпадений, переход вперёд и назад. Работает и на длинных статьях.</p>
+      </article>
+      <article class="card">
+        <span class="card__icon">Aa</span>
+        <h3>Масштаб и тема</h3>
+        <p>Масштаб от 40% до 300% для каждой вкладки, светлая и тёмная темы, режим «как в системе».</p>
+      </article>
+      <article class="card">
+        <span class="card__icon">⌘</span>
+        <h3>Горячие клавиши</h3>
+        <p>Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+D, Ctrl+F, Ctrl+H, Ctrl+J, Alt+←/→ — привычно и без мыши.</p>
+      </article>
+      <article class="card">
+        <span class="card__icon">☰</span>
+        <h3>Контекстное меню</h3>
+        <p>Открыть ссылку в новой вкладке, скопировать адрес, найти выделенный текст в MetroSearch, сохранить страницу, напечатать.</p>
+      </article>
+      <article class="card">
+        <span class="card__icon">✓</span>
+        <h3>Без слежки</h3>
+        <p>Нет аккаунтов, аналитики и «рекомендаций». История, закладки и настройки хранятся только на устройстве.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section section--download" id="download">
+    <header class="section__head">
+      <h2>Скачать</h2>
+      <p>Сборки собираются автоматически на GitHub Actions из этого репозитория. Android и iOS ставятся из файла — аккаунт разработчика не нужен.</p>
+    </header>
+
+    <div class="downloads">
+      <article class="dl" data-platform="windows">
+        <header>
+          <span class="dl__badge">Windows</span>
+          <h3>Metrobrowser для Windows</h3>
+          <p class="dl__size">Windows 10/11 · x64 · установщик и портативная версия</p>
+        </header>
+        <div class="dl__actions">
+          <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.0.0.exe">Скачать .exe</a>
+          <a class="btn btn--ghost btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Portable-1.0.0.exe">Портативная</a>
+        </div>
+        <p class="dl__note">SmartScreen может показать предупреждение: файл не подписан сертификатом. «Подробнее» → «Выполнить в любом случае».</p>
+      </article>
+
+      <article class="dl" data-platform="android">
+        <header>
+          <span class="dl__badge">Android</span>
+          <h3>Metrobrowser для Android</h3>
+          <p class="dl__size">Android 8.0+ · APK, подпись для установки из файла</p>
+        </header>
+        <div class="dl__actions">
+          <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk">Скачать .apk</a>
+          <a class="btn btn--ghost btn--sm" href="#android-install">Как установить</a>
+        </div>
+        <p class="dl__note">При первом запуске разрешите установку из этого источника в настройках Android.</p>
+      </article>
+
+      <article class="dl" data-platform="ios">
+        <header>
+          <span class="dl__badge">iOS</span>
+          <h3>Metrobrowser для iPhone</h3>
+          <p class="dl__size">iOS 15+ · сборка .ipa без подписи</p>
+        </header>
+        <div class="dl__actions">
+          <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/ios-v1.0.0/metrobrowser.ipa">Скачать .ipa</a>
+          <a class="btn btn--ghost btn--sm" href="#ios-free">Бесплатно, без ПК</a>
+        </div>
+        <p class="dl__note">Apple не даёт ставить неподписанные приложения: .ipa нужно подписать своим Apple ID (бесплатно) через Sideloadly или AltStore.</p>
+      </article>
+    </div>
+
+    <div class="allbuilds">
+      <a href="https://github.com/1metroharta/metrobrowser/releases" target="_blank" rel="noopener">Все сборки и версии на GitHub Releases →</a>
+    </div>
+  </section>
+
+  <section class="section section--split" id="android-install">
+    <div>
+      <h2>Установка APK</h2>
+      <ol class="steps">
+        <li>Скачайте <code>metrobrowser.apk</code> на телефон.</li>
+        <li>Откройте файл в «Файлах» или в шторке уведомлений.</li>
+        <li>Разрешите установку из этого источника, когда Android спросит.</li>
+        <li>Готово: на рабочем столе появится иконка с линией метро.</li>
+      </ol>
+      <p class="muted">APK подписан отладочным ключом — этого достаточно для личной установки, но не для публикации в Google Play.</p>
+    </div>
+    <div id="ios-free">
+      <h2>iPhone: бесплатные способы</h2>
+      <ol class="steps">
+        <li><b>Без ПК:</b> откройте этот сайт в Safari → «Поделиться» → «На экран „Домой“». Получится приложение с тем же стартовым экраном и MetroSearch.</li>
+        <li><b>С ПК, на 7 дней:</b> Sideloadly или AltStore с обычным (бесплатным) Apple ID подписывают <code>.ipa</code> и устанавливают на телефон. Раз в неделю нужно подписывать заново.</li>
+        <li><b>Дольше:</b> платный аккаунт разработчика Apple ($99/год) или сборка в Xcode на Mac со своим Apple ID.</li>
+      </ol>
+      <p class="muted">Сборка для iOS создаётся в GitHub Actions на macOS-раннере — это бесплатно для публичных репозиториев.</p>
+    </div>
+  </section>
+
+  <section class="section section--metro" id="metrosearch">
+    <div class="metro__mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#111318"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
+    </div>
+    <div>
+      <p class="eyebrow">Основная поисковая система</p>
+      <h2>MetroSearch</h2>
+      <p class="lede lede--sm">
+        Веб, фото, видео, новости, карты и ответ Metro AI — в одном поиске. Metrobrowser открывает
+        его из адресной строки, со стартового экрана и из контекстного меню («Найти в MetroSearch»).
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--primary btn--sm" href="https://1metroharta.github.io/metrosearch/" target="_blank" rel="noopener">Открыть MetroSearch</a>
+        <a class="btn btn--ghost btn--sm" href="https://github.com/1metroharta/metrosearch" target="_blank" rel="noopener">Исходный код</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="build">
+    <header class="section__head">
+      <h2>Собрать самому</h2>
+      <p>Один репозиторий: интерфейс браузера, оболочка Electron, приложение Android и iOS.</p>
+    </header>
+    <div class="code">
+<pre><code># Windows / Linux / macOS — интерфейс в Electron
+npm install
+npm start              # запуск
+npm run dist           # .exe (NSIS + портативная версия)
+
+# Android — нужен JDK 17 и Android SDK
+cd android &amp;&amp; gradle assembleRelease
+# build/outputs/apk/release/app-release.apk
+
+# iOS — нужен macOS и XcodeGen
+cd ios &amp;&amp; xcodegen generate
+xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
+  -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO</code></pre>
+    </div>
+    <p class="muted">Готовые сборки также собираются workflow-файлами в <code>.github/workflows</code>: <code>windows.yml</code>, <code>android.yml</code>, <code>ios.yml</code> и <code>pages.yml</code> (этот сайт).</p>
+  </section>
+
+  <section class="section section--faq">
+    <header class="section__head"><h2>Вопросы</h2></header>
+    <details>
+      <summary>Почему антивирус ругается на .exe?</summary>
+      <p>Сборка не подписана платным сертификатом кода. SmartScreen предупреждает о любом новом неподписанном файле — это не вирус. Проверить можно, собрав приложение самостоятельно из исходников.</p>
+    </details>
+    <details>
+      <summary>Это Chromium?</summary>
+      <p>Да. Windows-версия работает на Electron (Chromium + Node), Android — на системном WebView, iOS — на WKWebView от Apple. Движок рендеринга общий с системным браузером.</p>
+    </details>
+    <details>
+      <summary>Куда уходят мои данные?</summary>
+      <p>Никуда. История, закладки, настройки и сессия хранятся в локальном профиле приложения. Поисковые запросы уходят только в выбранную поисковую систему.</p>
+    </details>
+    <details>
+      <summary>Есть ли синхронизация между устройствами?</summary>
+      <p>Нет. Это осознанно: без аккаунтов и облака. Закладки можно перенести вручную или через MetroChat.</p>
+    </details>
+    <details>
+      <summary>Можно ли ставить расширения Chrome?</summary>
+      <p>Windows-версия собрана без Chrome Web Store. Расширения можно загрузить распакованными вручную, если включить поддержку в main-процессе.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <div>
+      <a class="logo logo--footer" href="./">
+        <img src="./icon-192.png" alt="" width="26" height="26">
+        <span>Metro<b>browser</b></span>
+      </a>
+      <p class="muted">Браузер проекта Metro. MetroSearch — основная поисковая система.</p>
+    </div>
+    <div class="footer__links">
+      <a href="https://1metroharta.github.io/metrosearch/">MetroSearch</a>
+      <a href="https://1metroharta.github.io/metrochat/">MetroChat</a>
+      <a href="https://github.com/1metroharta/metrobrowser">Исходный код</a>
+      <a href="https://github.com/1metroharta/metrobrowser/releases">Релизы</a>
+      <a href="https://github.com/1metroharta/metrobrowser/issues">Ошибки</a>
+    </div>
+  </div>
+  <p class="footer__fine">© <span data-year>2026</span> Metro project · MIT · сайт работает на GitHub Pages</p>
+</footer>
+
+<script src="./app.js" type="module"></script>
+</body>
+</html>

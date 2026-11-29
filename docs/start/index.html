@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Metrobrowser — новая вкладка</title>
+<meta name="theme-color" content="#f6f4ee">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="stylesheet" href="./start.css">
+</head>
+<body>
+
+<div class="wrap">
+  <header class="head">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#111318"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
+    </span>
+    <div>
+      <h1><span>Metro</span><b>browser</b></h1>
+      <p>Поиск — MetroSearch</p>
+    </div>
+  </header>
+
+  <form class="search" id="searchForm" autocomplete="off">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.8 15.8 21 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    <input id="q" type="search" placeholder="Куда едем? Введите запрос" aria-label="Запрос в MetroSearch" enterkeyhint="search" autocapitalize="off" spellcheck="false">
+    <button type="submit" aria-label="Найти">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </form>
+
+  <nav class="tabs" aria-label="Разделы MetroSearch">
+    <button type="button" data-tab="web">Веб</button>
+    <button type="button" data-tab="images">Фото</button>
+    <button type="button" data-tab="video">Видео</button>
+    <button type="button" data-tab="news">Новости</button>
+    <button type="button" data-tab="maps">Карты</button>
+  </nav>
+
+  <section class="tiles" id="tiles" aria-label="Быстрые ссылки"></section>
+
+  <section class="recents" id="recents" hidden>
+    <h2>Недавние</h2>
+    <ul id="recentsList"></ul>
+  </section>
+
+  <p class="hint" id="hint">
+    Введите запрос или адрес — страница откроется в этом окне. Поиск по умолчанию: MetroSearch.
+  </p>
+</div>
+
+<script src="./start.js"></script>
+</body>
+</html>

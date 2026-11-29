@@ -24,10 +24,16 @@ document.querySelectorAll('[data-os-name]').forEach((node) => {
 const target = document.querySelector(`.dl[data-platform="${platform}"]`);
 if (target) target.classList.add('is-target');
 
+const jump = document.querySelector('[data-os-jump]');
+if (jump) {
+  jump.setAttribute('href', '#download');
+}
+
 document.querySelectorAll('[data-year]').forEach((node) => {
   node.textContent = String(new Date().getFullYear());
 });
 
+/* Офлайн-оболочка сайта: стартовая страница открывается без сети. */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
