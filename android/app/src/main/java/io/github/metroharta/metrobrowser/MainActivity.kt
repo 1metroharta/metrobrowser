@@ -1667,7 +1667,6 @@ class MainActivity : Activity() {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCES, true)
             }
             startActivity(intent)
             toast("Подтвердите установку в системном окне")
