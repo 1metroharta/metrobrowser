@@ -1,7 +1,8 @@
 /* Metrobrowser — главный процесс Electron.
    Окно с интерфейсом браузера, загрузки, горячие клавиши и контекстное меню. */
 
-const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, net, session, shell } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const APP_DIR = path.join(__dirname, '..', 'app');
@@ -203,6 +204,24 @@ function wireSession() {
 
 ipcMain.on('mb:open-external', (_e, url) => {
   if (typeof url === 'string' && /^https?:/i.test(url)) shell.openExternal(url);
+});
+
+/* Обновление на Windows: скачиваем установщик и запускаем его. */
+ipcMain.handle('mb:install-update', async (_event, url) => {
+  const allowed = typeof url === 'string'
+    && /^https:\/\/(github\.com\/1metroharta\/|objects\.githubusercontent\.com\/)/i.test(url);
+  if (!allowed) return { ok: false, error: 'bad-url' };
+  const target = path.join(app.getPath('temp'), 'Metrobrowser-Setup.exe');
+  try {
+    const response = await net.fetch(url, { redirect: 'follow' });
+    if (!response.ok) return { ok: false, error: `http ${response.status}` };
+    fs.writeFileSync(target, Buffer.from(await response.arrayBuffer()));
+    await shell.openPath(target);
+    setTimeout(() => app.quit(), 1500);
+    return { ok: true, file: target };
+  } catch (error) {
+    return { ok: false, error: String(error && error.message ? error.message : error) };
+  }
 });
 
 ipcMain.on('mb:open-downloads', () => {

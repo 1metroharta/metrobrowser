@@ -274,6 +274,8 @@ final class TabsSheet: UIViewController {
     var onSelect: ((Int) -> Void)?
     var onMore: ((Int, UIView) -> Void)?
     var onNew: (() -> Void)?
+    var onCloseTab: ((Int) -> Void)?
+    var onCloseAll: (() -> Void)?
 
     init(tabs: [Info]) {
         self.tabs = tabs
@@ -380,19 +382,36 @@ final class TabsSheet: UIViewController {
         }
 
         let add = UIButton(type: .system)
-        add.setTitle("+  Новая вкладка", for: .normal)
+        add.setTitle("+ Новая", for: .normal)
         add.setTitleColor(ink, for: .normal)
-        add.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
-        add.translatesAutoresizingMaskIntoConstraints = false
+        add.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        add.backgroundColor = chrome
+        add.layer.cornerRadius = 12
         add.addAction(UIAction { [weak self] _ in
             self?.dismiss(animated: true) { self?.onNew?() }
         }, for: .touchUpInside)
+
+        let closeAll = UIButton(type: .system)
+        closeAll.setTitle("Закрыть все вкладки", for: .normal)
+        closeAll.setTitleColor(UIColor(red: 0.847, green: 0.196, blue: 0.122, alpha: 1), for: .normal)
+        closeAll.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        closeAll.backgroundColor = chrome
+        closeAll.layer.cornerRadius = 12
+        closeAll.addAction(UIAction { [weak self] _ in
+            self?.dismiss(animated: true) { self?.onCloseAll?() }
+        }, for: .touchUpInside)
+
+        let footer = UIStackView(arrangedSubviews: [add, closeAll])
+        footer.axis = .horizontal
+        footer.spacing = 8
+        footer.distribution = .fillEqually
+        footer.translatesAutoresizingMaskIntoConstraints = false
 
         scroll.addSubview(grid)
         panel.addSubview(title)
         panel.addSubview(close)
         panel.addSubview(scroll)
-        panel.addSubview(add)
+        panel.addSubview(footer)
 
         NSLayoutConstraint.activate([
             title.topAnchor.constraint(equalTo: panel.safeAreaLayoutGuide.topAnchor, constant: 18),
@@ -406,7 +425,7 @@ final class TabsSheet: UIViewController {
             scroll.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 14),
             scroll.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 14),
             scroll.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -14),
-            scroll.bottomAnchor.constraint(equalTo: add.topAnchor, constant: -8),
+            scroll.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -8),
 
             grid.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             grid.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
@@ -414,10 +433,10 @@ final class TabsSheet: UIViewController {
             grid.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
             grid.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
 
-            add.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 14),
-            add.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -14),
-            add.heightAnchor.constraint(equalToConstant: 44),
-            add.bottomAnchor.constraint(equalTo: panel.safeAreaLayoutGuide.bottomAnchor, constant: -10),
+            footer.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 14),
+            footer.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -14),
+            footer.heightAnchor.constraint(equalToConstant: 44),
+            footer.bottomAnchor.constraint(equalTo: panel.safeAreaLayoutGuide.bottomAnchor, constant: -10),
         ])
     }
 
@@ -428,7 +447,7 @@ final class TabsSheet: UIViewController {
         container.layer.cornerRadius = 15
         container.layer.borderWidth = info.isActive ? 2 : 1
         container.layer.borderColor = (info.isActive ? amber : line).cgColor
-        container.heightAnchor.constraint(equalToConstant: 132).isActive = true
+        container.heightAnchor.constraint(equalToConstant: 178).isActive = true
 
         let badge = UILabel()
         badge.text = info.glyph
@@ -463,7 +482,19 @@ final class TabsSheet: UIViewController {
             self?.onMore?(index, more)
         }, for: .touchUpInside)
 
+        let closeTab = UIButton(type: .system)
+        closeTab.setTitle("Закрыть вкладку", for: .normal)
+        closeTab.setTitleColor(UIColor(red: 0.847, green: 0.196, blue: 0.122, alpha: 1), for: .normal)
+        closeTab.titleLabel?.font = .systemFont(ofSize: 11.5, weight: .semibold)
+        closeTab.backgroundColor = line.withAlphaComponent(0.45)
+        closeTab.layer.cornerRadius = 8
+        closeTab.translatesAutoresizingMaskIntoConstraints = false
+        closeTab.addAction(UIAction { [weak self] _ in
+            self?.dismiss(animated: true) { self?.onCloseTab?(index) }
+        }, for: .touchUpInside)
+
         let tap = UITapGestureRecognizer(target: self, action: #selector(cardTapped(_:)))
+        tap.delegate = self
         container.addGestureRecognizer(tap)
         container.tag = index
         container.isUserInteractionEnabled = true
@@ -472,6 +503,7 @@ final class TabsSheet: UIViewController {
         container.addSubview(host)
         container.addSubview(title)
         container.addSubview(more)
+        container.addSubview(closeTab)
 
         NSLayoutConstraint.activate([
             badge.topAnchor.constraint(equalTo: container.topAnchor, constant: 9),
@@ -491,6 +523,12 @@ final class TabsSheet: UIViewController {
             title.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: 8),
             title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 9),
             title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -9),
+            title.bottomAnchor.constraint(lessThanOrEqualTo: closeTab.topAnchor, constant: -4),
+
+            closeTab.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 9),
+            closeTab.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -9),
+            closeTab.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -8),
+            closeTab.heightAnchor.constraint(equalToConstant: 28),
         ])
 
         return container
@@ -503,5 +541,16 @@ final class TabsSheet: UIViewController {
 
     @objc private func closeTapped() {
         dismiss(animated: true)
+    }
+}
+
+extension TabsSheet: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var node: UIView? = touch.view
+        while let current = node {
+            if current is UIControl { return false }
+            node = current.superview
+        }
+        return true
     }
 }

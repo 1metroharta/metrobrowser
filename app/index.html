@@ -5,69 +5,66 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="./styles.css?v=13">
+<meta name="version" content="1.2.0">
+<link rel="stylesheet" href="./styles.css?v=20">
 </head>
 <body>
 
 <div class="chrome">
-  <div class="tabsBar" id="tabsBar">
-    <div class="tabsBar__scroll" id="tabs"></div>
-    <button class="tabsBar__btn" id="tabsOverviewBtn" type="button" title="Все вкладки (Ctrl+Shift+T)" aria-label="Все вкладки">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-    </button>
-    <button class="tabsBar__btn" id="newTabBtn" type="button" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
+  <div class="topbar">
+    <div class="tabsBar" id="tabsBar">
+      <div class="tabsBar__scroll" id="tabs"></div>
+      <button class="tabsBar__btn" id="tabsOverviewBtn" type="button" title="Все вкладки (Ctrl+Shift+T)" aria-label="Все вкладки">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      </button>
+      <button class="tabsBar__btn" id="newTabBtn" type="button" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="mobileBar" id="mobileBar">
+      <button class="mobileTab" id="mobileTab" type="button" aria-label="Вкладки: потяните вниз, чтобы закрыть">
+        <span class="mobileTab__icon" id="mobileTabIcon">⌂</span>
+        <span class="mobileTab__count" id="mobileTabCount">1</span>
+      </button>
+      <span class="mobileBar__title" id="mobileTitle">Главная страница</span>
+      <button class="tabsBar__btn" id="mobileNewTab" type="button" aria-label="Новая вкладка">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
   </div>
 
-  <div class="mobileBar" id="mobileBar">
-    <button class="mobileTab" id="mobileTab" type="button" aria-label="Вкладки: потяните вниз, чтобы закрыть">
-      <span class="mobileTab__icon" id="mobileTabIcon">M</span>
-      <span class="mobileTab__count" id="mobileTabCount">1</span>
-    </button>
-    <span class="mobileBar__hint">Потяните вниз — закрыть вкладку</span>
-  </div>
-
-  <div class="toolbar">
-    <div class="navBtns">
-      <button class="iconBtn" id="backBtn" type="button" title="Назад (Alt+←)" aria-label="Назад" disabled>
+  <form class="searchbar" id="omniForm" autocomplete="off">
+    <div class="searchbar__row">
+      <button class="navBtn" id="backBtn" type="button" title="Назад (Alt+←)" aria-label="Назад" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button class="iconBtn" id="forwardBtn" type="button" title="Вперёд (Alt+→)" aria-label="Вперёд" disabled>
+      <button class="navBtn" id="forwardBtn" type="button" title="Вперёд (Alt+→)" aria-label="Вперёд" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button class="iconBtn" id="reloadBtn" type="button" title="Обновить (Ctrl+R)" aria-label="Обновить">
+
+      <div class="omniWrap">
+        <span class="omni__engine" title="Поиск: MetroSearch">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.8 15.8 21 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </span>
+        <input id="omni" class="omni__input" type="text" spellcheck="false" autocapitalize="off" placeholder="Главная страница" aria-label="Адресная строка или поиск в MetroSearch">
+        <button class="omni__mini" id="translateBtn" type="button" title="Перевести страницу" aria-label="Перевести страницу">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M8.5 6c0 4-1.6 6.6-4.5 8M6.4 9.5c.6 2.4 2.4 4 5.1 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m13 20 3.4-8 3.4 8M14.3 17.4h4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <button class="navBtn" id="reloadBtn" type="button" title="Обновить (Ctrl+R)" aria-label="Обновить">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button class="iconBtn" id="homeBtn" type="button" title="Главная страница" aria-label="Главная страница">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
-      </button>
-    </div>
-
-    <form class="omni" id="omniForm" autocomplete="off">
-      <span class="omni__engine" title="Поисковая система: MetroSearch">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.8 15.8 21 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-        <span>MetroSearch</span>
-      </span>
-      <input id="omni" class="omni__input" type="text" spellcheck="false" autocapitalize="off" placeholder="Главная страница" aria-label="Адресная строка или поиск в MetroSearch">
-      <button class="omni__go" type="submit" aria-label="Перейти">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <ul class="suggest" id="suggest" hidden></ul>
-    </form>
-
-    <div class="toolBtns">
-      <button class="iconBtn" id="starBtn" type="button" title="В закладки (Ctrl+D)" aria-label="В закладки">
+      <button class="navBtn" id="starBtn" type="button" title="В закладки (Ctrl+D)" aria-label="В закладки">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4.6 2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1L4.6 10l5.1-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       </button>
-      <button class="iconBtn" id="menuBtn" type="button" title="Меню" aria-label="Меню" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="18.5" r="1.7" fill="currentColor"/></svg>
-      </button>
     </div>
-  </div>
+    <ul class="suggest" id="suggest" hidden></ul>
+    <div class="progress" id="progress" hidden><span></span></div>
+  </form>
 
   <div class="bookmarksBar" id="bookmarksBar" hidden></div>
-  <div class="progress" id="progress" hidden><span></span></div>
 </div>
 
 <div class="content" id="content">
@@ -86,96 +83,167 @@
   </div>
 </div>
 
-<!-- Полноэкранные вкладки: вытянутые карточки с меню «три точки» -->
+<nav class="dockbar" aria-label="Панель браузера">
+  <button class="dockbar__item" id="homeBtn" type="button" title="Главная страница" aria-label="Главная страница">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+    <span>Главная</span>
+  </button>
+  <button class="dockbar__item" id="dockBack" type="button" title="Назад" aria-label="Назад">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Назад</span>
+  </button>
+  <button class="dockbar__item dockbar__item--tabs" id="dockTabs" type="button" title="Вкладки" aria-label="Вкладки">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M18 5.5v13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    <span>Вкладки</span>
+    <em id="dockTabCount">1</em>
+  </button>
+  <button class="dockbar__item" id="dockNew" type="button" title="Новая вкладка" aria-label="Новая вкладка">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>Новая</span>
+  </button>
+  <button class="dockbar__item dockbar__item--menu" id="menuBtn" type="button" title="Меню" aria-label="Меню" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="18.5" r="1.7" fill="currentColor"/></svg>
+    <span>Меню</span>
+    <i class="dockbar__dot" id="menuDot" hidden></i>
+  </button>
+</nav>
+
+<!-- Меню «три точки»: компактная карточка из правого нижнего угла -->
+<div class="menu" id="menuSheet" hidden>
+  <div class="menu__veil" data-close-menu></div>
+  <section class="menu__panel" id="menuPanel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <header class="menu__head">
+      <span class="menu__mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
+      </span>
+      <span class="menu__title">
+        <b id="menuTitle">Metrobrowser</b>
+        <small>версия <span id="dockVersion">1.2</span> · MetroSearch</small>
+      </span>
+      <button class="menu__x" type="button" data-close-menu aria-label="Закрыть меню">✕</button>
+    </header>
+
+    <div class="menu__quick">
+      <button type="button" data-menu="newtab"><i>+</i><span>Новая</span></button>
+      <button type="button" data-menu="history"><i>◷</i><span>История</span></button>
+      <button type="button" data-menu="bookmarks"><i>★</i><span>Закладки</span></button>
+      <button type="button" data-menu="downloads"><i>↓</i><span>Загрузки</span></button>
+    </div>
+
+    <button class="menu__row" type="button" data-menu="translate">
+      <span class="menu__icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M8.5 6c0 4-1.6 6.6-4.5 8M6.4 9.5c.6 2.4 2.4 4 5.1 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m13 20 3.4-8 3.4 8M14.3 17.4h4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="menu__label"><b>Перевести страницу</b><small id="translateState">на русский, в реальном времени</small></span>
+      <span class="menu__switch" id="translateSwitch"></span>
+    </button>
+
+    <button class="menu__row" type="button" data-menu="update">
+      <span class="menu__icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2.5h16V17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </span>
+      <span class="menu__label"><b>Центр обновления</b><small id="updateState">проверить новую версию</small></span>
+      <span class="menu__badge" id="updateBadge" hidden>new</span>
+    </button>
+
+    <div class="menu__rows">
+      <div class="menu__row menu__row--static">
+        <span class="menu__label"><b>Тема</b></span>
+        <div class="seg" id="themeSeg">
+          <button type="button" data-theme-set="light">Светлая</button>
+          <button type="button" data-theme-set="dark">Тёмная</button>
+          <button type="button" data-theme-set="system">Система</button>
+        </div>
+      </div>
+      <div class="menu__row menu__row--static">
+        <span class="menu__label"><b>Масштаб</b></span>
+        <div class="zoom">
+          <button type="button" data-zoom="-1" aria-label="Уменьшить">−</button>
+          <b id="zoomValue">100%</b>
+          <button type="button" data-zoom="1" aria-label="Увеличить">+</button>
+        </div>
+      </div>
+      <button class="menu__row" type="button" data-menu="find">
+        <span class="menu__label"><b>Найти на странице</b><small>Ctrl+F</small></span>
+      </button>
+      <button class="menu__row" type="button" data-menu="metrosearch">
+        <span class="menu__label"><b>MetroSearch</b><small>поиск проекта</small></span>
+      </button>
+      <button class="menu__row" type="button" data-menu="about">
+        <span class="menu__label"><b>О браузере</b><small>1.2 · что нового</small></span>
+      </button>
+    </div>
+
+    <div class="menu__view" id="menuView" hidden>
+      <div class="menu__viewHead">
+        <button type="button" id="menuBack" aria-label="Назад">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h3 id="menuViewTitle">История</h3>
+        <div class="menu__viewTools" id="menuViewTools"></div>
+      </div>
+      <div class="menu__viewBody" id="menuViewBody"></div>
+    </div>
+
+    <footer class="menu__foot"><span>Нажмите вне меню — закроется</span><kbd>Esc</kbd></footer>
+  </section>
+</div>
+
+<!-- Вкладки: карточки, группы, кнопка «Закрыть все вкладки» -->
 <div class="tabspane" id="tabspane" hidden>
-  <div class="tabspane__backdrop" data-close-tabs></div>
+  <div class="tabspane__veil" data-close-tabs></div>
   <div class="tabspane__card" role="dialog" aria-modal="true" aria-labelledby="tabspaneTitle">
     <header class="tabspane__head">
       <h2 id="tabspaneTitle">Вкладки <span class="pill" id="tabCount">0</span></h2>
       <button class="tabspane__x" type="button" data-close-tabs aria-label="Закрыть">✕</button>
     </header>
+    <p class="tabspane__hint">Зажмите вкладку и перетащите на другую, чтобы объединить в группу.</p>
     <div class="tabspane__grid" id="tabCards"></div>
-    <button class="tabspane__new" id="tabsNewBtn" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      Новая вкладка
-    </button>
+    <div class="tabspane__foot">
+      <button class="ghostBtn" id="tabsNewBtn" type="button">+ Новая вкладка</button>
+      <button class="ghostBtn ghostBtn--danger" id="closeAllTabs" type="button">Закрыть все вкладки</button>
+    </div>
   </div>
 </div>
 
-<!-- Меню «три точки»: раскрывается из правого нижнего угла в левый верхний -->
-<div class="dock" id="dock" hidden>
-  <div class="dock__veil" data-close-dock></div>
-  <section class="dock__panel" id="dockPanel" role="dialog" aria-modal="true" aria-labelledby="dockTitle">
-    <div class="dock__grab" aria-hidden="true"><span></span></div>
-    <header class="dock__head">
-      <div class="dock__brand">
-        <span class="dock__mark" aria-hidden="true">
-          <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#111318"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-        </span>
-        <span><b id="dockTitle">Metrobrowser</b><small>версия <span id="dockVersion">1.1</span> · MetroSearch</small></span>
-      </div>
-      <button class="dock__close" type="button" data-close-dock aria-label="Закрыть меню">✕</button>
-    </header>
+<dialog class="sheet" id="updateDialog">
+  <header class="sheet__head">
+    <h2>Центр обновления</h2>
+    <button class="sheet__x" type="button" data-close-update aria-label="Закрыть">✕</button>
+  </header>
+  <div class="sheet__body" id="updateBody">
+    <p class="sheet__text">Проверяем новую версию на GitHub…</p>
+  </div>
+</dialog>
 
-    <div class="dock__body">
-      <div class="dock__main" id="dockMain">
-        <div class="dock__grid">
-          <button class="dockTile" type="button" data-dock="history"><i>◷</i><span>История</span><small>Ctrl+H</small></button>
-          <button class="dockTile" type="button" data-dock="bookmarks"><i>★</i><span>Закладки</span><small>Ctrl+B</small></button>
-          <button class="dockTile" type="button" data-dock="downloads"><i>↓</i><span>Загрузки</span><small>Ctrl+J</small></button>
-          <button class="dockTile" type="button" data-dock="newtab"><i>+</i><span>Новая вкладка</span><small>Ctrl+T</small></button>
-          <button class="dockTile" type="button" data-dock="duplicate"><i>⧉</i><span>Дублировать</span><small>вкладку</small></button>
-          <button class="dockTile" type="button" data-dock="find"><i>⌕</i><span>Найти</span><small>Ctrl+F</small></button>
-          <button class="dockTile" type="button" data-dock="metrosearch"><i>M</i><span>MetroSearch</span><small>поиск</small></button>
-          <button class="dockTile" type="button" data-dock="settings"><i>⚙</i><span>Настройки</span><small>вид и поиск</small></button>
-          <button class="dockTile" type="button" data-dock="about"><i>i</i><span>О браузере</span><small>версия 1.1</small></button>
-        </div>
-
-        <div class="dock__rows">
-          <div class="dockRow">
-            <span>Тема</span>
-            <div class="seg" id="themeSeg">
-              <button type="button" data-theme-set="light">Светлая</button>
-              <button type="button" data-theme-set="dark">Тёмная</button>
-              <button type="button" data-theme-set="system">Система</button>
-            </div>
-          </div>
-          <div class="dockRow">
-            <span>Масштаб</span>
-            <div class="zoom">
-              <button type="button" data-zoom="-1" aria-label="Уменьшить">−</button>
-              <b id="zoomValue">100%</b>
-              <button type="button" data-zoom="1" aria-label="Увеличить">+</button>
-            </div>
-          </div>
-          <div class="dockRow dockRow--toggle">
-            <span>Панель закладок</span>
-            <label class="switch"><input type="checkbox" id="dockBookmarksBar"><i></i></label>
-          </div>
-        </div>
-      </div>
-
-      <div class="dock__view" id="dockView" hidden>
-        <div class="dockView__head">
-          <button class="dockView__back" type="button" id="dockBack" aria-label="Назад">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <h3 id="dockViewTitle">История</h3>
-          <div class="dockView__tools" id="dockViewTools"></div>
-        </div>
-        <div class="dockView__body" id="dockViewBody"></div>
-      </div>
+<dialog class="sheet" id="aboutDialog">
+  <header class="sheet__head">
+    <h2>О браузере</h2>
+    <button class="sheet__x" type="button" data-close-about aria-label="Закрыть">✕</button>
+  </header>
+  <div class="sheet__body">
+    <div class="aboutHero">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
+      <b>Metrobrowser 1.2</b>
+      <span>Браузер проекта Metro · открытый код</span>
     </div>
-
-    <footer class="dock__foot">
-      <span>Потяните меню вниз или нажмите ✕ — закроется</span>
-      <span class="dock__hintKey"><kbd>Esc</kbd></span>
-    </footer>
-  </section>
-</div>
+    <div class="aboutRows">
+      <div class="aboutRow"><span>Группы вкладок</span><b>перетаскиванием</b></div>
+      <div class="aboutRow"><span>Главная страница</span><b>конструктор + виджеты</b></div>
+      <div class="aboutRow"><span>Перевод</span><b>в реальном времени</b></div>
+      <div class="aboutRow"><span>Обновления</span><b>из GitHub, одной кнопкой</b></div>
+      <div class="aboutRow"><span>Поиск по умолчанию</span><b>MetroSearch</b></div>
+    </div>
+    <div class="aboutLinks">
+      <button type="button" data-open="https://1metroharta.github.io/metrobrowser/">Сайт проекта</button>
+      <button type="button" data-open="https://github.com/1metroharta/metrobrowser">Исходный код</button>
+    </div>
+  </div>
+</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./browser.js?v=13"></script>
+<script src="./js/translate.js?v=20"></script>
+<script src="./browser.js?v=20"></script>
 </body>
 </html>

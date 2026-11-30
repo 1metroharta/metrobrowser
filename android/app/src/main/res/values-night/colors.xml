@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#0E1014</color>
-    <color name="chrome">#14171D</color>
-    <color name="panel">#171B22</color>
-    <color name="ink">#F2EFE6</color>
-    <color name="muted">#98A0AE</color>
+    <color name="background">#0E1116</color>
+    <color name="chrome">#14181F</color>
+    <color name="panel">#171C24</color>
+    <color name="soft">#1D232C</color>
+    <color name="ink">#F3F0E7</color>
+    <color name="muted">#A3AAB7</color>
     <color name="line">#262B34</color>
-    <color name="red">#FF5B45</color>
+    <color name="red">#FF6A52</color>
     <color name="amber">#F0B13A</color>
+    <color name="green">#56C79C</color>
     <color name="ic_launcher_background">#111318</color>
 </resources>

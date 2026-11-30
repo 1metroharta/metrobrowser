@@ -5,7 +5,11 @@ import android.app.Activity
 import android.app.Dialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -13,10 +17,15 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Message
+import android.provider.Settings
+import android.text.Editable
 import android.text.TextUtils
+import android.text.TextWatcher
+import android.view.DragEvent
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -34,17 +43,24 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupMenu
+import android.widget.PopupWindow
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
 
 class MainActivity : Activity() {
@@ -52,32 +68,73 @@ class MainActivity : Activity() {
     private data class Tab(
         val id: Int,
         val webView: WebView,
-        var title: String = "Новая вкладка",
+        var title: String = "Главная страница",
         var url: String = "",
     )
 
     private data class Entry(val url: String, val title: String)
 
+    private data class Group(
+        val id: String,
+        var name: String,
+        var color: Int,
+        val tabs: MutableList<Int>,
+    )
+
     private lateinit var prefs: SharedPreferences
-    private lateinit var address: EditText
+    private lateinit var address: AutoCompleteTextView
     private lateinit var progress: ProgressBar
     private lateinit var webContainer: FrameLayout
     private lateinit var tabChips: LinearLayout
+    private lateinit var bottomBar: LinearLayout
     private lateinit var starButton: ImageButton
     private lateinit var backButton: ImageButton
     private lateinit var forwardButton: ImageButton
+    private lateinit var translateButton: ImageButton
+    private lateinit var tabsBadge: TextView
 
     private val tabs = mutableListOf<Tab>()
+    private val groups = mutableListOf<Group>()
     private var activeId = 0
     private var nextId = 1
 
     private val history = mutableListOf<Entry>()
     private val bookmarks = mutableListOf<Entry>()
+    private val urlCache = mutableListOf<Entry>()
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var downloadId = -1L
+    private var receiverRegistered = false
+    private var draggingTabId = -1
+    private var translatedTabId = -1
+
+    private val groupColors = intArrayOf(
+        Color.parseColor("#D8321F"),
+        Color.parseColor("#E8A013"),
+        Color.parseColor("#1C7A5E"),
+        Color.parseColor("#3D6AD6"),
+        Color.parseColor("#7B3A8F"),
+        Color.parseColor("#0F8B8D"),
+    )
+
+    private val seeds = listOf(
+        "google.com", "youtube.com", "github.com", "ru.wikipedia.org", "yandex.ru",
+        "mail.ru", "vk.com", "ozon.ru", "wildberries.ru", "avito.ru", "kinopoisk.ru",
+        "dzen.ru", "rutube.ru", "t.me", "lenta.ru", "ria.ru", "gosuslugi.ru",
+        "1metroharta.github.io",
+    )
 
     private val activeTab: Tab?
         get() = tabs.firstOrNull { it.id == activeId }
+
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == DownloadManager.ACTION_DOWNLOAD_COMPLETE) {
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (id == downloadId) installUpdate()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,31 +147,113 @@ class MainActivity : Activity() {
         progress = findViewById(R.id.progress)
         webContainer = findViewById(R.id.webContainer)
         tabChips = findViewById(R.id.tabChips)
+        bottomBar = findViewById(R.id.bottomBar)
         starButton = findViewById(R.id.star)
         backButton = findViewById(R.id.back)
         forwardButton = findViewById(R.id.forward)
+        translateButton = findViewById(R.id.translate)
 
         findViewById<ImageButton>(R.id.newTab).setOnClickListener { createTab(null) }
-        findViewById<ImageButton>(R.id.reload).setOnClickListener { activeTab?.webView?.let { if (it.progress < 100) it.stopLoading() else it.reload() } }
-        findViewById<ImageButton>(R.id.home).setOnClickListener { navigate(START_URL) }
         findViewById<ImageButton>(R.id.back).setOnClickListener { goBack() }
-        findViewById<ImageButton>(R.id.forward).setOnClickListener { activeTab?.webView?.let { if (it.canGoForward()) it.goForward() } }
-        findViewById<ImageButton>(R.id.tabs).setOnClickListener { showTabs() }
-        findViewById<ImageButton>(R.id.more).setOnClickListener { showMenu(it) }
-        starButton.setOnClickListener { toggleBookmark() }
-
-        address.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
-                navigate(address.text.toString())
-                hideKeyboard()
-                true
-            } else {
-                false
-            }
+        findViewById<ImageButton>(R.id.forward).setOnClickListener {
+            activeTab?.webView?.let { if (it.canGoForward()) it.goForward() }
         }
+        starButton.setOnClickListener { toggleBookmark() }
+        translateButton.setOnClickListener { toggleTranslate() }
+
+        installAddressBehaviour()
+        buildBottomBar()
+        installCrashGuard()
 
         if (!restoreSession()) createTab(START_URL)
         handleIntent(intent)
+
+        bottomBar.post { checkForUpdates(false) }
+    }
+
+    /* ── Нижняя панель ───────────────────────────────────── */
+
+    private fun buildBottomBar() {
+        bottomBar.removeAllViews()
+        bottomBar.addView(dockItem(R.drawable.ic_home, getString(R.string.home)) { navigate(START_URL) })
+        bottomBar.addView(dockItem(R.drawable.ic_reload, "Обновить") {
+            val view = activeTab?.webView ?: return@dockItem
+            if (view.progress < 100) view.stopLoading() else view.reload()
+        })
+        bottomBar.addView(dockItemWithBadge(R.drawable.ic_tabs, "Вкладки") { showTabs() })
+        bottomBar.addView(dockItem(R.drawable.ic_more, "Меню") { view -> showMenu(view) })
+    }
+
+    private fun dockItem(iconRes: Int, label: String, action: (View) -> Unit): View {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(4))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            background = ripple()
+            setOnClickListener { action(it) }
+        }
+        item.addView(ImageView(this).apply {
+            setImageResource(iconRes)
+            imageTintList = ColorStateList.valueOf(getColor(R.color.muted))
+            layoutParams = LinearLayout.LayoutParams(dp(21), dp(21))
+        })
+        item.addView(TextView(this).apply {
+            text = label
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(2), 0, 0)
+        })
+        return item
+    }
+
+    private fun dockItemWithBadge(iconRes: Int, label: String, action: () -> Unit): View {
+        val wrap = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val inner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(4))
+            background = ripple()
+            setOnClickListener { action() }
+        }
+        inner.addView(ImageView(this).apply {
+            setImageResource(iconRes)
+            imageTintList = ColorStateList.valueOf(getColor(R.color.muted))
+            layoutParams = LinearLayout.LayoutParams(dp(21), dp(21))
+        })
+        inner.addView(TextView(this).apply {
+            text = label
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(2), 0, 0)
+        })
+        wrap.addView(inner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        tabsBadge = TextView(this).apply {
+            text = "1"
+            textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.panel))
+            setPadding(dp(4), 0, dp(4), 0)
+            background = rounded(R.color.ink, 7)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(15)).apply {
+                gravity = Gravity.TOP or Gravity.END
+                topMargin = dp(2)
+                marginEnd = dp(18)
+            }
+        }
+        wrap.addView(tabsBadge)
+        return wrap
+    }
+
+    private fun ripple(): android.graphics.drawable.Drawable? {
+        val value = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
+        return if (value.resourceId != 0) getDrawable(value.resourceId) else null
     }
 
     /* ── Вкладки ─────────────────────────────────────────── */
@@ -156,7 +295,7 @@ class MainActivity : Activity() {
                 allowFileAccessFromFileURLs = true
                 allowContentAccess = true
                 setSupportMultipleWindows(true)
-                userAgentString = userAgentString + " Metrobrowser/1.1"
+                userAgentString = userAgentString + " Metrobrowser/1.2"
             }
         }
 
@@ -177,19 +316,24 @@ class MainActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 tab.url = url ?: ""
+                translatedTabId = -1
                 progress.visibility = View.VISIBLE
                 if (tab.id == activeId) syncAddress()
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 tab.url = url ?: tab.url
-                tab.title = view.title?.takeIf { it.isNotBlank() } ?: tab.url.ifBlank { "Новая вкладка" }
-                addHistory(tab.url, tab.title)
+                tab.title = view.title?.takeIf { it.isNotBlank() } ?: if (isHome(tab.url)) "Главная страница" else tab.url.ifBlank { "Новая вкладка" }
+                if (tab.url.startsWith("http")) {
+                    addHistory(tab.url, tab.title)
+                    rememberUrl(tab.url, tab.title)
+                }
                 if (tab.id == activeId) {
                     progress.visibility = View.GONE
                     syncAddress()
                     syncNavigation()
                     syncStar()
+                    updateTranslateTint()
                 }
                 renderChips()
             }
@@ -261,6 +405,7 @@ class MainActivity : Activity() {
         syncAddress()
         syncNavigation()
         syncStar()
+        updateTranslateTint()
         renderChips()
         tab.webView.requestFocus()
     }
@@ -268,18 +413,40 @@ class MainActivity : Activity() {
     private fun closeTab(tab: Tab) {
         val index = tabs.indexOf(tab)
         if (index < 0) return
-        tab.webView.stopLoading()
         webContainer.removeView(tab.webView)
-        tab.webView.destroy()
+        try {
+            tab.webView.destroy()
+        } catch (error: Exception) {
+            /* уже освобождён */
+        }
         tabs.removeAt(index)
+        groups.forEach { it.tabs.remove(tab.id) }
+        groups.removeAll { it.tabs.isEmpty() }
+        saveGroups()
+        if (translatedTabId == tab.id) translatedTabId = -1
 
         if (tabs.isEmpty()) {
             createTab(START_URL)
             return
         }
-        if (activeId == tab.id) selectTab(tabs[(index - 1).coerceAtLeast(0)])
-        else renderChips()
+        if (activeId == tab.id) selectTab(tabs[(index - 1).coerceAtLeast(0)]) else renderChips()
         saveSession()
+    }
+
+    private fun closeAllTabs() {
+        tabs.toList().forEach { tab ->
+            webContainer.removeView(tab.webView)
+            try {
+                tab.webView.destroy()
+            } catch (error: Exception) {
+                /* уже освобождён */
+            }
+        }
+        tabs.clear()
+        groups.clear()
+        saveGroups()
+        translatedTabId = -1
+        createTab(START_URL)
     }
 
     private fun isHome(url: String?): Boolean =
@@ -295,6 +462,13 @@ class MainActivity : Activity() {
             cornerRadius = dp(radius).toFloat()
             setColor(getColor(colorRes))
             if (stroke) setStroke(dp(1), getColor(R.color.line))
+        }
+
+    private fun surface(radius: Int): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(radius).toFloat()
+            setColor(getColor(R.color.panel))
+            setStroke(dp(1), getColor(R.color.line))
         }
 
     private fun letterOf(tab: Tab): String {
@@ -314,17 +488,17 @@ class MainActivity : Activity() {
             this.background = rounded(background, 8)
         }
 
-    /* Верхняя панель телефона: только иконка активной вкладки и их число.
-       Нажатие — все вкладки, свайп вниз — закрыть текущую. */
+    /* Верхняя панель телефона: иконка активной вкладки и их число. */
     private fun renderChips() {
         tabChips.removeAllViews()
         val tab = activeTab ?: return
+        val group = groups.firstOrNull { it.tabs.contains(tab.id) }
         val chip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(5), dp(3), dp(10), dp(3))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
-            background = rounded(R.color.panel, 13, stroke = true)
+            background = surface(13)
             setOnClickListener { showTabs() }
             setOnTouchListener(SwipeDown { closeTab(tab) })
         }
@@ -336,7 +510,17 @@ class MainActivity : Activity() {
             setTextColor(getColor(R.color.ink))
             setPadding(dp(8), 0, 0, 0)
         })
+        if (group != null) {
+            chip.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(6) }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(group.color)
+                }
+            })
+        }
         tabChips.addView(chip)
+        if (::tabsBadge.isInitialized) tabsBadge.text = tabs.size.toString()
     }
 
     private inner class SwipeDown(private val action: () -> Unit) : View.OnTouchListener {
@@ -358,15 +542,93 @@ class MainActivity : Activity() {
         }
     }
 
-    /* ── Адрес, навигация ────────────────────────────────── */
+    /* ── Адрес и автодополнение ──────────────────────────── */
+
+    private var autoFill = false
+
+    private fun installAddressBehaviour() {
+        address.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                navigate(address.text.toString())
+                hideKeyboard()
+                true
+            } else {
+                false
+            }
+        }
+
+        address.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (autoFill) return
+                val text = s?.toString().orEmpty()
+                if (count > 0 && text.isNotEmpty() && text.none { it.isWhitespace() } &&
+                    text.all { it.isLetterOrDigit() } && text.length <= 24
+                ) {
+                    val hit = inlineComplete(text)
+                    if (hit != null && hit.length > text.length) {
+                        autoFill = true
+                        address.setText(hit)
+                        address.setSelection(text.length, hit.length)
+                        autoFill = false
+                        return
+                    }
+                }
+                updateSuggestions(text)
+            }
+
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        address.setOnItemClickListener { _, _, position, _ ->
+            val value = address.adapter?.getItem(position)?.toString().orEmpty()
+            if (value.isNotBlank()) {
+                navigate(value)
+                hideKeyboard()
+            }
+        }
+    }
+
+    private fun inlineComplete(text: String): String? {
+        if (text.isEmpty()) return null
+        val needle = text.lowercase()
+        val match = urlCache.map { hostOf(it.url) }.firstOrNull { it.startsWith(needle) && it.length > needle.length }
+            ?: seeds.firstOrNull { it.startsWith(needle) && it.length > needle.length }
+        return match
+    }
+
+    private fun updateSuggestions(text: String) {
+        val needle = text.trim().lowercase()
+        if (needle.isEmpty() || needle.contains(' ')) {
+            address.dismissDropDown()
+            return
+        }
+        val rows = LinkedHashSet<String>()
+        urlCache.forEach { entry ->
+            val host = hostOf(entry.url)
+            if (host.contains(needle) || entry.title.lowercase().contains(needle)) rows.add(host)
+        }
+        seeds.forEach { if (it.startsWith(needle) || it.contains(needle)) rows.add(it) }
+        if (rows.isEmpty()) {
+            address.dismissDropDown()
+            return
+        }
+        address.setAdapter(
+            ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, rows.take(6).toList()),
+        )
+        if (address.hasFocus() && !autoFill) address.showDropDown()
+    }
 
     private fun syncAddress() {
         val tab = activeTab ?: return
         val home = isHome(tab.url)
         val value = if (home) "" else tab.url
         if (address.text.toString() != value) {
+            autoFill = true
             address.setText(value)
             address.setSelection(address.text.length)
+            autoFill = false
         }
         address.hint = getString(if (home) R.string.home_page else R.string.address_hint)
         title = when {
@@ -385,7 +647,13 @@ class MainActivity : Activity() {
     private fun syncStar() {
         val url = activeTab?.url.orEmpty()
         val saved = bookmarks.any { it.url == url }
-        starButton.imageTintList = ColorStateList.valueOf(getColor(if (saved) R.color.amber else R.color.ink))
+        starButton.imageTintList = ColorStateList.valueOf(getColor(if (saved) R.color.amber else R.color.muted))
+    }
+
+    private fun updateTranslateTint() {
+        val tab = activeTab
+        val on = tab != null && translatedTabId == tab.id
+        translateButton.imageTintList = ColorStateList.valueOf(getColor(if (on) R.color.amber else R.color.muted))
     }
 
     private fun goBack() {
@@ -398,6 +666,7 @@ class MainActivity : Activity() {
         if (value.isEmpty()) return
         val tab = activeTab ?: return
         tab.webView.loadUrl(toUrl(value))
+        address.dismissDropDown()
     }
 
     private fun toUrl(input: String): String {
@@ -414,13 +683,15 @@ class MainActivity : Activity() {
         if (value.isEmpty() || value.any { it.isWhitespace() }) return false
         if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("file://")) return true
         val host = value.substringBefore('/').substringBefore('?').substringBefore('#')
-        return host.contains('.') && !host.startsWith(".") && !host.endsWith(".")
+        if (host.equals("localhost", true)) return true
+        if (!host.matches(Regex("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$"))) return false
+        return true
     }
 
     private fun searchUrl(query: String): String =
         "$SEARCH_URL?q=" + URLEncoder.encode(query, "UTF-8") + "&tab=web&page=1"
 
-    /* ── Закладки и история ──────────────────────────────── */
+    /* ── История, закладки, кэш адресов ──────────────────── */
 
     private fun toggleBookmark() {
         val tab = activeTab ?: return
@@ -448,13 +719,44 @@ class MainActivity : Activity() {
         saveLists()
     }
 
+    private fun rememberUrl(url: String, title: String) {
+        if (!url.startsWith("http")) return
+        urlCache.removeAll { it.url == url }
+        urlCache.add(0, Entry(url, title))
+        while (urlCache.size > 200) urlCache.removeAt(urlCache.size - 1)
+        saveLists()
+    }
+
     private fun loadLists() {
-        val storedHistory = prefs.getString("history", null)
-        val storedBookmarks = prefs.getString("bookmarks", null)
         history.clear()
         bookmarks.clear()
-        history.addAll(decode(storedHistory))
-        bookmarks.addAll(decode(storedBookmarks))
+        urlCache.clear()
+        history.addAll(decode(prefs.getString("history", null)))
+        bookmarks.addAll(decode(prefs.getString("bookmarks", null)))
+        urlCache.addAll(decode(prefs.getString("urlcache", null)))
+        groups.clear()
+        val rawGroups = prefs.getString("groups", null)
+        if (!rawGroups.isNullOrBlank()) {
+            try {
+                val array = JSONArray(rawGroups)
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val ids = mutableListOf<Int>()
+                    val idsRaw = item.optJSONArray("tabs") ?: JSONArray()
+                    for (slot in 0 until idsRaw.length()) ids.add(idsRaw.optInt(slot))
+                    groups.add(
+                        Group(
+                            item.optString("id"),
+                            item.optString("name", "Группа"),
+                            item.optInt("color", groupColors[0]),
+                            ids,
+                        ),
+                    )
+                }
+            } catch (error: Exception) {
+                /* повреждённые данные групп просто игнорируем */
+            }
+        }
     }
 
     private fun decode(raw: String?): List<Entry> {
@@ -475,14 +777,29 @@ class MainActivity : Activity() {
         prefs.edit()
             .putString("history", encode(history))
             .putString("bookmarks", encode(bookmarks))
+            .putString("urlcache", encode(urlCache))
             .apply()
+    }
+
+    private fun saveGroups() {
+        val array = JSONArray()
+        groups.forEach { group ->
+            val ids = JSONArray()
+            group.tabs.forEach { ids.put(it) }
+            array.put(
+                JSONObject()
+                    .put("id", group.id)
+                    .put("name", group.name)
+                    .put("color", group.color)
+                    .put("tabs", ids),
+            )
+        }
+        prefs.edit().putString("groups", array.toString()).apply()
     }
 
     private fun encode(list: List<Entry>): String {
         val array = JSONArray()
-        list.forEach { entry ->
-            array.put(JSONObject().put("url", entry.url).put("title", entry.title))
-        }
+        list.forEach { entry -> array.put(JSONObject().put("url", entry.url).put("title", entry.title)) }
         return array.toString()
     }
 
@@ -507,6 +824,1048 @@ class MainActivity : Activity() {
         return true
     }
 
+    /* ── Группы вкладок ──────────────────────────────────── */
+
+    private fun groupTabs(sourceId: Int, targetId: Int): Group? {
+        if (sourceId == targetId) return null
+        val target = tabs.firstOrNull { it.id == targetId } ?: return null
+        var found = groups.firstOrNull { it.tabs.contains(targetId) }
+        if (found == null) {
+            found = Group(
+                "g${System.currentTimeMillis()}",
+                hostOf(target.url).ifBlank { "Группа" },
+                groupColors[groups.size % groupColors.size],
+                mutableListOf(targetId),
+            )
+            groups.add(found)
+        }
+        val group = found
+        groups.filter { it.id != group.id }.forEach { it.tabs.remove(sourceId) }
+        if (!group.tabs.contains(sourceId)) group.tabs.add(sourceId)
+        groups.removeAll { it.tabs.isEmpty() }
+        saveGroups()
+        return group
+    }
+
+    private fun ungroupTab(tabId: Int) {
+        groups.forEach { it.tabs.remove(tabId) }
+        groups.removeAll { it.tabs.size < 2 }
+        saveGroups()
+    }
+
+    /* ── Все вкладки: карточки и группы ──────────────────── */
+
+    private fun showTabs() {
+        if (tabs.isEmpty()) return
+        val dialog = Dialog(this)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        fun rebuild() {
+            body.removeAllViews()
+            val inGroup = groups.flatMap { it.tabs }.toSet()
+
+            tabs.filter { !inGroup.contains(it.id) }.forEach { body.addView(tabCard(it, dialog, { rebuild() }), cardParams()) }
+
+            groups.forEach { group ->
+                body.addView(groupBlock(group, dialog, { rebuild() }), LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) })
+            }
+        }
+
+        rebuild()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(10))
+            background = surface(22)
+        }
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(TextView(this).apply {
+            text = "Вкладки"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.ink))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        head.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            setOnClickListener { dialog.dismiss() }
+        })
+        root.addView(head)
+
+        root.addView(TextView(this).apply {
+            text = "Зажмите вкладку и перетащите на другую — получится группа. Удержание без движения откроет действия."
+            textSize = 11f
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(2), 0, dp(8))
+        })
+
+        val scroll = ScrollView(this)
+        scroll.addView(body)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val foot = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        foot.addView(TextView(this).apply {
+            text = "+ Новая вкладка"
+            textSize = 12.5f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.ink))
+            setPadding(0, dp(11), 0, dp(11))
+            background = rounded(R.color.soft, 12)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+            setOnClickListener {
+                createTab(null)
+                dialog.dismiss()
+            }
+        })
+        foot.addView(TextView(this).apply {
+            text = "Закрыть все вкладки"
+            textSize = 12.5f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.red))
+            setPadding(0, dp(11), 0, dp(11))
+            background = rounded(R.color.soft, 12)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                closeAllTabs()
+                dialog.dismiss()
+            }
+        })
+        root.addView(foot)
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.95f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.88f).toInt(),
+        )
+    }
+
+    private fun cardParams() = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply { bottomMargin = dp(7) }
+
+    private fun groupBlock(group: Group, dialog: Dialog, rebuild: () -> Unit): View {
+        val block = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(R.color.soft, 16)
+        }
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(7) }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(group.color)
+            }
+        })
+        val nameField = EditText(this).apply {
+            setText(group.name)
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.ink))
+            setBackgroundColor(Color.TRANSPARENT)
+            setSingleLine(true)
+            setPadding(0, 0, dp(4), 0)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        nameField.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) {
+                group.name = nameField.text.toString().ifBlank { "Группа" }
+                saveGroups()
+                renderChips()
+            }
+        }
+        head.addView(nameField)
+        head.addView(TextView(this).apply {
+            text = "Закрыть группу"
+            textSize = 10.5f
+            setTextColor(getColor(R.color.red))
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setOnClickListener {
+                group.tabs.toList().forEach { id -> tabs.firstOrNull { it.id == id }?.let { closeTab(it) } }
+                groups.remove(group)
+                saveGroups()
+                rebuild()
+                renderChips()
+            }
+        })
+        block.addView(head)
+
+        group.tabs.toList().forEach { id ->
+            tabs.firstOrNull { it.id == id }?.let { block.addView(tabCard(it, dialog, { rebuild() }), cardParams()) }
+        }
+        return block
+    }
+
+    private fun tabCard(tab: Tab, dialog: Dialog, rebuild: () -> Unit): View {
+        val active = tab.id == activeId
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(9), dp(10), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(getColor(R.color.panel))
+                setStroke(dp(if (active) 2 else 1), getColor(if (active) R.color.amber else R.color.line))
+            }
+            setOnClickListener {
+                selectTab(tab)
+                dialog.dismiss()
+            }
+        }
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(badge(letterOf(tab), 28, R.color.ink, R.color.panel))
+        top.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@MainActivity).apply {
+                text = tab.title.ifBlank { "Главная страница" }
+                textSize = 13f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(getColor(R.color.ink))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = if (isHome(tab.url)) "главная страница" else hostOf(tab.url)
+                textSize = 10f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(getColor(R.color.muted))
+            })
+        })
+        top.addView(TextView(this).apply {
+            text = "⋮"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+            background = rounded(R.color.soft, 9)
+            setOnClickListener { showTabActions(it, tab, dialog, { rebuild() }) }
+        })
+        card.addView(top)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(7), 0, 0)
+        }
+        actions.addView(TextView(this).apply {
+            text = "Закрыть вкладку"
+            textSize = 11.5f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.red))
+            setPadding(0, dp(7), 0, dp(7))
+            background = rounded(R.color.soft, 9)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { closeTab(tab) }
+        })
+        card.addView(actions)
+
+        /* Удержание начинает перетаскивание, отпускание без попадания — меню. */
+        card.setOnLongClickListener {
+            draggingTabId = tab.id
+            card.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            card.startDragAndDrop(
+                ClipData.newPlainText("tab", tab.id.toString()),
+                View.DragShadowBuilder(card),
+                tab.id,
+                0,
+            )
+            true
+        }
+        card.setOnDragListener { view, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    if (draggingTabId != tab.id) {
+                        view.background = GradientDrawable().apply {
+                            cornerRadius = dp(14).toFloat()
+                            setColor(getColor(R.color.soft))
+                            setStroke(dp(2), getColor(R.color.red))
+                        }
+                    }
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED -> {
+                    view.background = GradientDrawable().apply {
+                        cornerRadius = dp(14).toFloat()
+                        setColor(getColor(R.color.panel))
+                        setStroke(dp(if (active) 2 else 1), getColor(if (active) R.color.amber else R.color.line))
+                    }
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    val source = draggingTabId
+                    draggingTabId = -1
+                    val group = groupTabs(source, tab.id)
+                    if (group != null) {
+                        toast("Группа «${group.name}»")
+                        rebuild()
+                        renderChips()
+                    }
+                    true
+                }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    if (!event.result && draggingTabId == tab.id) {
+                        draggingTabId = -1
+                        showTabActions(view, tab, dialog, { rebuild() })
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        return card
+    }
+
+    private fun showTabActions(anchor: View, tab: Tab, dialog: Dialog, rebuild: () -> Unit) {
+        val sheet = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = surface(20)
+        }
+        root.addView(TextView(this).apply {
+            text = tab.title.ifBlank { "Вкладка" }
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.ink))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        root.addView(TextView(this).apply {
+            text = if (isHome(tab.url)) "главная страница" else tab.url
+            textSize = 10.5f
+            setTextColor(getColor(R.color.muted))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(2), 0, dp(6))
+        })
+
+        fun row(label: String, danger: Boolean = false, action: () -> Unit) {
+            root.addView(TextView(this).apply {
+                text = label
+                textSize = 13.5f
+                setTextColor(getColor(if (danger) R.color.red else R.color.ink))
+                setPadding(dp(8), dp(11), dp(8), dp(11))
+                background = ripple()
+                setOnClickListener {
+                    sheet.dismiss()
+                    action()
+                }
+            })
+        }
+
+        row("Дублировать вкладку") { createTab(tabUrlOrNull(tab)) }
+        row("Копировать адрес") { copyToClipboard(tab.url) }
+        row("Обновить") { tab.webView.reload() }
+        row("Перевести страницу") {
+            selectTab(tab)
+            toggleTranslate()
+        }
+        row(if (tab.url.startsWith("http") && bookmarks.any { it.url == tab.url }) "Убрать из закладок" else "В закладки") {
+            selectTab(tab)
+            toggleBookmark()
+            rebuild()
+        }
+        if (groups.any { it.tabs.contains(tab.id) }) {
+            row("Убрать из группы") {
+                ungroupTab(tab.id)
+                rebuild()
+                renderChips()
+            }
+        }
+        row("Объединить с другой вкладкой") {
+            val other = tabs.firstOrNull { it.id != tab.id }
+            if (other == null) {
+                toast("Нужна ещё одна вкладка")
+            } else {
+                val group = groupTabs(tab.id, other.id)
+                if (group != null) toast("Группа «${group.name}»")
+                rebuild()
+                renderChips()
+            }
+        }
+        row("Закрыть вкладку", danger = true) { closeTab(tab) }
+
+        sheet.setContentView(root)
+        sheet.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        safeShow(sheet)
+        sheet.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.9f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+    }
+
+    private fun copyToClipboard(text: String) {
+        if (text.isBlank()) {
+            toast("Нечего копировать")
+            return
+        }
+        val manager = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        manager.setPrimaryClip(android.content.ClipData.newPlainText("Metrobrowser", text))
+        toast("Адрес скопирован")
+    }
+
+    /* ── Компактное меню ─────────────────────────────────── */
+
+    private fun showMenu(anchor: View) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(10))
+            background = surface(22)
+            elevation = dp(16).toFloat()
+        }
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@MainActivity).apply {
+                text = "Metrobrowser"
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.ink))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "версия $VERSION · MetroSearch"
+                textSize = 10.5f
+                setTextColor(getColor(R.color.muted))
+            })
+        })
+        head.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+            background = rounded(R.color.soft, 10)
+        })
+        panel.addView(head)
+
+        var popup: PopupWindow? = null
+        head.getChildAt(1).setOnClickListener { popup?.dismiss() }
+
+        val quick = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        fun quickTile(glyph: String, label: String, action: () -> Unit) {
+            quick.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(9), 0, dp(8))
+                background = rounded(R.color.soft, 12)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(5) }
+                setOnClickListener {
+                    popup?.dismiss()
+                    action()
+                }
+                addView(TextView(this@MainActivity).apply {
+                    text = glyph
+                    textSize = 15f
+                    setTextColor(getColor(R.color.ink))
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 10f
+                    setTextColor(getColor(R.color.muted))
+                    setPadding(0, dp(3), 0, 0)
+                })
+            })
+        }
+        quickTile("+", "Новая") { createTab(null) }
+        quickTile("◷", "История") { showHistory() }
+        quickTile("★", "Закладки") { showBookmarks() }
+        quickTile("↓", "Загрузки") { showDownloads() }
+        panel.addView(quick)
+
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(rows)
+
+        fun menuRow(glyph: String, title: String, note: String?, badgeText: String? = null, action: () -> Unit) {
+            rows.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), dp(10), dp(6), dp(10))
+                background = ripple()
+                setOnClickListener {
+                    popup?.dismiss()
+                    action()
+                }
+                addView(TextView(this@MainActivity).apply {
+                    text = glyph
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setTextColor(getColor(R.color.ink))
+                    layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+                    background = rounded(R.color.soft, 8)
+                })
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), 0, dp(6), 0)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(TextView(this@MainActivity).apply {
+                        text = title
+                        textSize = 13f
+                        setTextColor(getColor(R.color.ink))
+                    })
+                    if (note != null) addView(TextView(this@MainActivity).apply {
+                        text = note
+                        textSize = 10.5f
+                        setTextColor(getColor(R.color.muted))
+                    })
+                })
+                if (badgeText != null) addView(TextView(this@MainActivity).apply {
+                    text = badgeText
+                    textSize = 9.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(getColor(R.color.red))
+                    setPadding(dp(7), dp(3), dp(7), dp(3))
+                    background = rounded(R.color.soft, 9)
+                })
+            })
+        }
+
+        val translated = activeTab != null && translatedTabId == activeTab?.id
+        menuRow("文", "Перевести страницу", if (translated) "показать оригинал" else "на русский, в реальном времени") { toggleTranslate() }
+        menuRow("↓", "Центр обновления", "проверить новую версию из GitHub", if (updateAvailable) "new" else null) { showUpdateCenter() }
+        menuRow("⌕", "Найти на странице", null) { showFind() }
+        menuRow("M", "MetroSearch", "поиск проекта") { navigate(SEARCH_URL) }
+        menuRow("↗", "Поделиться", null) { sharePage() }
+        menuRow("i", "О браузере", "1.2 · что нового") { showAbout() }
+
+        val width = (resources.displayMetrics.widthPixels * 0.94f).toInt().coerceAtMost(dp(360))
+        popup = PopupWindow(panel, width, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = dp(18).toFloat()
+        }
+        popup.showAtLocation(anchor, Gravity.BOTTOM or Gravity.END, dp(8), dp(88))
+        panel.pivotX = panel.width.toFloat()
+        panel.pivotY = panel.height.toFloat()
+        panel.scaleX = 0.9f
+        panel.scaleY = 0.9f
+        panel.alpha = 0f
+        panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    private fun showFind() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = surface(16)
+        }
+        val field = EditText(this).apply {
+            hint = "Найти на странице"
+            textSize = 13f
+            setTextColor(getColor(R.color.ink))
+            setHintTextColor(getColor(R.color.muted))
+            setBackgroundColor(Color.TRANSPARENT)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        root.addView(field)
+        var last = ""
+        fun run(back: Boolean = false) {
+            val view = activeTab?.webView ?: return
+            val text = field.text.toString()
+            if (text.isEmpty()) {
+                view.clearMatches()
+                return
+            }
+            view.findAllAsync(text)
+            if (text == last) view.findNext(back)
+            else last = text
+        }
+        root.addView(TextView(this).apply {
+            text = "↑"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setOnClickListener { run(true) }
+        })
+        root.addView(TextView(this).apply {
+            text = "↓"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setOnClickListener { run() }
+        })
+        field.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                run()
+                true
+            } else {
+                false
+            }
+        }
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+        dialog.window?.setGravity(Gravity.TOP)
+        field.requestFocus()
+        dialog.setOnDismissListener { activeTab?.webView?.clearMatches() }
+    }
+
+    /* ── Перевод страницы ────────────────────────────────── */
+
+    private fun toggleTranslate() {
+        val tab = activeTab ?: return
+        if (isHome(tab.url)) {
+            toast("Сначала откройте страницу")
+            return
+        }
+        val script = try {
+            assets.open("translate.js").bufferedReader().use { it.readText() }
+        } catch (error: Exception) {
+            toast("Скрипт перевода не встроен")
+            return
+        }
+        try {
+            tab.webView.evaluateJavascript(script) { value ->
+                val on = value?.contains("on") == true && value?.contains("off") != true
+                translatedTabId = if (on) tab.id else -1
+                updateTranslateTint()
+                toast(if (on) "Страница переведена на русский" else "Показан оригинал страницы")
+            }
+        } catch (error: Exception) {
+            toast("Не удалось перевести страницу")
+        }
+    }
+
+    /* ── Центр обновления ────────────────────────────────── */
+
+    private var updateAvailable = false
+
+    private fun checkForUpdates(showDialog: Boolean) {
+        Thread {
+            val latest = fetchLatestVersion()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val hasUpdate = latest != null && compareVersions(latest, VERSION) > 0
+                updateAvailable = hasUpdate
+                if (showDialog) showUpdateDialog(latest, hasUpdate)
+            }
+        }.start()
+    }
+
+    private fun fetchLatestVersion(): String? {
+        return try {
+            val connection = URL(VERSION_URL).openConnection() as HttpURLConnection
+            connection.connectTimeout = 8000
+            connection.readTimeout = 8000
+            connection.setRequestProperty("Accept", "application/json")
+            val text = connection.inputStream.bufferedReader().use { it.readText() }
+            connection.disconnect()
+            JSONObject(text).optString("version").takeIf { it.isNotBlank() }
+        } catch (error: Exception) {
+            null
+        }
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val left = a.split(".").map { it.toIntOrNull() ?: 0 }
+        val right = b.split(".").map { it.toIntOrNull() ?: 0 }
+        for (index in 0 until maxOf(left.size, right.size)) {
+            val diff = (left.getOrNull(index) ?: 0) - (right.getOrNull(index) ?: 0)
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
+    private fun showUpdateCenter() {
+        showUpdateDialog(null, false)
+        checkForUpdates(true)
+    }
+
+    private fun showUpdateDialog(latest: String?, hasUpdate: Boolean) {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = surface(22)
+        }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(TextView(this).apply {
+            text = "Центр обновления"
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.ink))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        head.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+            background = rounded(R.color.soft, 10)
+            setOnClickListener { dialog.dismiss() }
+        })
+        root.addView(head)
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(R.color.soft, 12)
+        }
+        fun infoRow(label: String, value: String) {
+            info.addView(TextView(this).apply {
+                text = "$label: $value"
+                textSize = 12.5f
+                setTextColor(getColor(R.color.ink))
+                setPadding(0, dp(2), 0, dp(2))
+            })
+        }
+        infoRow("Установлено", VERSION)
+        infoRow("На GitHub", latest ?: "нет данных")
+        root.addView(info)
+
+        root.addView(TextView(this).apply {
+            text = when {
+                latest == null -> "Не удалось проверить обновления. Проверьте интернет и попробуйте снова."
+                hasUpdate -> "Доступна новая версия. Нажмите «Обновиться» — APK скачается и установится поверх текущей версии, удалять приложение не нужно."
+                else -> "У вас самая новая версия. Обновление не требуется."
+            }
+            textSize = 12f
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(10), 0, dp(10))
+        })
+
+        if (hasUpdate) {
+            root.addView(TextView(this).apply {
+                text = "Обновиться до $latest"
+                textSize = 13.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.panel))
+                setPadding(0, dp(13), 0, dp(13))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(13).toFloat()
+                    setColor(getColor(R.color.red))
+                }
+                setOnClickListener {
+                    dialog.dismiss()
+                    startApkUpdate()
+                }
+            })
+        }
+
+        root.addView(TextView(this).apply {
+            text = "Проверить снова"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.ink))
+            setPadding(0, dp(12), 0, dp(12))
+            background = rounded(R.color.soft, 13)
+            setOnClickListener {
+                dialog.dismiss()
+                checkForUpdates(true)
+            }
+        })
+
+        root.addView(TextView(this).apply {
+            text = "Открыть релизы на GitHub"
+            textSize = 11.5f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(10), 0, dp(2))
+            setOnClickListener {
+                dialog.dismiss()
+                openExternally(Uri.parse(RELEASES_URL))
+            }
+        })
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+    }
+
+    private fun startApkUpdate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            toast("Разрешите установку приложений для Metrobrowser")
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+            } catch (error: Exception) {
+                toast("Откройте настройки и разрешите установку неизвестных приложений")
+            }
+            return
+        }
+        try {
+            val request = DownloadManager.Request(Uri.parse(APK_URL)).apply {
+                setTitle("Metrobrowser $VERSION")
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalFilesDir(
+                    this@MainActivity,
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "metrobrowser-update.apk",
+                )
+            }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            downloadId = manager.enqueue(request)
+            toast("Скачивается обновление…")
+        } catch (error: Exception) {
+            toast("Не удалось начать загрузку обновления")
+        }
+    }
+
+    private fun installUpdate() {
+        val file = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "metrobrowser-update.apk")
+        if (!file.exists()) {
+            toast("Файл обновления не найден")
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCES, true)
+            }
+            startActivity(intent)
+            toast("Подтвердите установку в системном окне")
+        } catch (error: Exception) {
+            toast("Не удалось запустить установщик обновления")
+        }
+    }
+
+    /* ── Списки и «О браузере» ───────────────────────────── */
+
+    private fun showBookmarks() {
+        showListPage(
+            "Закладки",
+            bookmarks,
+            onOpen = { navigate(it.url) },
+            onClear = {
+                bookmarks.clear()
+                saveLists()
+                syncStar()
+            },
+        )
+    }
+
+    private fun showHistory() {
+        showListPage(
+            "История",
+            history.take(80),
+            onOpen = { navigate(it.url) },
+            onClear = {
+                history.clear()
+                saveLists()
+            },
+        )
+    }
+
+    private fun showDownloads() {
+        try {
+            startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+        } catch (error: Exception) {
+            toast("Загрузки: папка Download")
+        }
+    }
+
+    private fun showListPage(titleText: String, entries: List<Entry>, onOpen: (Entry) -> Unit, onClear: () -> Unit) {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(12))
+            background = surface(22)
+        }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(TextView(this).apply {
+            text = titleText
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.ink))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        head.addView(TextView(this).apply {
+            text = "Очистить"
+            textSize = 11.5f
+            setTextColor(getColor(R.color.red))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = rounded(R.color.soft, 9)
+            setOnClickListener {
+                onClear()
+                dialog.dismiss()
+                toast("Удалено")
+            }
+        })
+        head.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(4) }
+            setOnClickListener { dialog.dismiss() }
+        })
+        root.addView(head)
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        if (entries.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "Пока пусто"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.muted))
+                setPadding(0, dp(30), 0, dp(30))
+            })
+        }
+        entries.forEach { entry ->
+            list.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+                background = ripple()
+                setOnClickListener {
+                    dialog.dismiss()
+                    onOpen(entry)
+                }
+                addView(badge(entry.title.trim().take(1).uppercase().ifBlank { "•" }, 30, R.color.soft, R.color.ink))
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), 0, 0, 0)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(TextView(this@MainActivity).apply {
+                        text = entry.title
+                        textSize = 13f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(getColor(R.color.ink))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = entry.url
+                        textSize = 10.5f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(getColor(R.color.muted))
+                    })
+                })
+            })
+        }
+        val scroll = ScrollView(this)
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.8f).toInt(),
+        )
+    }
+
+    private fun showAbout() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(16))
+            background = surface(22)
+        }
+        root.addView(TextView(this).apply {
+            text = "Metrobrowser 1.2"
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.ink))
+        })
+        root.addView(TextView(this).apply {
+            text = "Браузер проекта Metro.\n\n" +
+                "• Группы вкладок: зажмите вкладку и перетащите на другую.\n" +
+                "• У каждой вкладки кнопка «Закрыть вкладку», внизу — «Закрыть все».\n" +
+                "• Главная страница: конструктор, погода, новости, матчи.\n" +
+                "• Перевод страниц в реальном времени.\n" +
+                "• Адреса запоминаются: «g» дополняется до google.com.\n" +
+                "• Центр обновления ставит новую версию поверх старой.\n\n" +
+                "Поиск по умолчанию — MetroSearch. Данные остаются на устройстве."
+            textSize = 12.5f
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(10), 0, dp(12))
+        })
+        root.addView(TextView(this).apply {
+            text = "Открыть сайт проекта"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.panel))
+            setPadding(0, dp(11), 0, dp(11))
+            background = rounded(R.color.ink, 12)
+            setOnClickListener {
+                dialog.dismiss()
+                navigate("https://1metroharta.github.io/metrobrowser/")
+            }
+        })
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.9f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+    }
+
+    private fun sharePage() {
+        val tab = activeTab ?: return
+        if (tab.url.isBlank()) return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "${tab.title}\n${tab.url}")
+        }
+        startActivity(Intent.createChooser(intent, "Поделиться"))
+    }
+
     /* ── Загрузки ────────────────────────────────────────── */
 
     private fun download(url: String, userAgent: String?, contentDisposition: String?, mimeType: String?) {
@@ -527,524 +1886,6 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             toast("Не удалось скачать файл")
         }
-    }
-
-    /* ── Меню и диалоги ──────────────────────────────────── */
-
-    /* Меню «три точки»: раскрывается из правого нижнего угла в левый верхний
-       и закрывается свайпом вниз. */
-    private fun showMenu(anchor: View) {
-        val dialog = Dialog(this, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.argb(190, 8, 10, 14)) }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(18))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(getColor(R.color.panel))
-            }
-        }
-        root.addView(
-            panel,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
-        )
-
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, dp(8))
-        }
-        head.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            addView(TextView(this@MainActivity).apply {
-                text = "Metrobrowser"
-                textSize = 17f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(getColor(R.color.ink))
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "версия 1.1 · MetroSearch"
-                textSize = 11f
-                setTextColor(getColor(R.color.muted))
-            })
-        })
-        head.addView(TextView(this).apply {
-            text = "✕"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-            background = rounded(R.color.chrome, 11)
-            setOnClickListener { closeMenu(panel, dialog) }
-        })
-        panel.addView(head)
-
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(6), 0, 0)
-        }
-        val rows = listOf(
-            "История" to "◷",
-            "Закладки" to "★",
-            "Новая вкладка" to "+",
-            "Дублировать" to "⧉",
-            "Обновить" to "⟳",
-            "MetroSearch" to "M",
-            "Поделиться" to "↗",
-            "О браузере" to "i",
-        )
-        var pair = 0
-        while (pair < rows.size) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (slot in 0..1) {
-                val entry = rows.getOrNull(pair + slot)
-                if (entry == null) {
-                    row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-                } else {
-                    row.addView(tile(entry.second, entry.first) {
-                        closeMenu(panel, dialog, then = {
-                            when (entry.first) {
-                                "История" -> showHistory()
-                                "Закладки" -> showBookmarks()
-                                "Новая вкладка" -> createTab(null)
-                                "Дублировать" -> createTab(tabUrlOrNull(activeTab))
-                                "Обновить" -> activeTab?.webView?.reload()
-                                "MetroSearch" -> navigate(SEARCH_URL)
-                                "Поделиться" -> sharePage()
-                                else -> showAbout()
-                            }
-                        })
-                    })
-                }
-            }
-            body.addView(row)
-            pair += 2
-        }
-
-        val scroll = ScrollView(this)
-        scroll.addView(body)
-        panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        panel.addView(
-            TextView(this).apply {
-                text = "Смахните вниз по полоске сверху, чтобы закрыть"
-                textSize = 10.5f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.muted))
-                setPadding(0, dp(6), 0, 0)
-            },
-        )
-        panel.addView(
-            TextView(this).apply {
-                text = "▬"
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.line))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18))
-                setOnTouchListener(SwipeDown { closeMenu(panel, dialog) })
-            },
-            0,
-        )
-
-        dialog.setContentView(root)
-        dialog.show()
-        panel.post {
-            panel.pivotX = panel.width.toFloat()
-            panel.pivotY = panel.height.toFloat()
-            panel.scaleX = 0.3f
-            panel.scaleY = 0.3f
-            panel.alpha = 0f
-            panel.animate().scaleX(1f).scaleY(1f).alpha(1f)
-                .setDuration(330)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
-        }
-    }
-
-    private fun closeMenu(panel: View, dialog: Dialog, then: (() -> Unit)? = null) {
-        panel.animate().scaleX(0.3f).scaleY(0.3f).alpha(0f)
-            .setDuration(210)
-            .setInterpolator(AccelerateInterpolator())
-            .withEndAction {
-                dialog.dismiss()
-                then?.invoke()
-            }
-            .start()
-    }
-
-    private fun tile(glyph: String, label: String, action: () -> Unit): View =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(6), dp(10), dp(6), dp(10))
-            background = rounded(R.color.background, 16, stroke = true)
-            layoutParams = LinearLayout.LayoutParams(0, dp(86), 1f).apply {
-                marginEnd = dp(8)
-                bottomMargin = dp(8)
-            }
-            setOnClickListener { action() }
-            addView(TextView(this@MainActivity).apply {
-                text = glyph
-                textSize = 17f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.ink))
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = label
-                textSize = 11.5f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.ink))
-                setPadding(0, dp(3), 0, 0)
-            })
-        }
-
-    /* Все вкладки: вытянутые карточки с меню «три точки». */
-    private fun showTabs() {
-        if (tabs.isEmpty()) return
-        val dialog = Dialog(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(22).toFloat()
-                setColor(getColor(R.color.panel))
-            }
-        }
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        head.addView(TextView(this).apply {
-            text = "Вкладки · ${tabs.size}"
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.ink))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        head.addView(TextView(this).apply {
-            text = "✕"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
-            setOnClickListener { dialog.dismiss() }
-        })
-        root.addView(head)
-
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(10), 0, 0)
-        }
-        val ordered = tabs.toList()
-        var index = 0
-        while (index < ordered.size) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (column in 0..1) {
-                val item = ordered.getOrNull(index + column)
-                if (item != null) row.addView(tabCard(item, dialog))
-                else row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            }
-            list.addView(row)
-            index += 2
-        }
-        val scroll = ScrollView(this)
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        root.addView(TextView(this).apply {
-            text = "+  Новая вкладка"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.ink))
-            setPadding(0, dp(12), 0, dp(10))
-            setOnClickListener {
-                createTab(null)
-                dialog.dismiss()
-            }
-        })
-
-        dialog.setContentView(root)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.show()
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
-            (resources.displayMetrics.heightPixels * 0.86f).toInt(),
-        )
-    }
-
-    private fun tabCard(tab: Tab, dialog: Dialog): View {
-        val active = tab.id == activeId
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(11), dp(10), dp(8), dp(10))
-            layoutParams = LinearLayout.LayoutParams(0, dp(156), 1f).apply {
-                marginEnd = dp(8)
-                bottomMargin = dp(8)
-            }
-            background = GradientDrawable().apply {
-                cornerRadius = dp(15).toFloat()
-                setColor(getColor(if (active) R.color.background else R.color.chrome))
-                setStroke(dp(if (active) 2 else 1), getColor(if (active) R.color.amber else R.color.line))
-            }
-            setOnClickListener {
-                selectTab(tab)
-                dialog.dismiss()
-            }
-        }
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(badge(letterOf(tab), 26, R.color.ink, R.color.panel))
-        top.addView(TextView(this).apply {
-            text = if (isHome(tab.url)) "главная" else hostOf(tab.url)
-            textSize = 10f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setTextColor(getColor(R.color.muted))
-            setPadding(dp(7), 0, dp(4), 0)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        top.addView(TextView(this).apply {
-            text = "⋯"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
-            setOnClickListener { showTabActions(it, tab, dialog) }
-        })
-        card.addView(top)
-        card.addView(TextView(this).apply {
-            text = tab.title.ifBlank { "Главная страница" }
-            textSize = 13f
-            maxLines = 4
-            ellipsize = TextUtils.TruncateAt.END
-            setTextColor(getColor(R.color.ink))
-            setPadding(0, dp(9), 0, 0)
-        })
-        return card
-    }
-
-    private fun showTabActions(anchor: View, tab: Tab, dialog: Dialog) {
-        val saved = tab.url.startsWith("http") && bookmarks.any { it.url == tab.url }
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, 1, 0, "Дублировать вкладку")
-        popup.menu.add(0, 2, 1, "Обновить")
-        popup.menu.add(0, 3, 2, if (saved) "Убрать из закладок" else "В закладки")
-        popup.menu.add(0, 4, 3, "Копировать адрес")
-        popup.menu.add(0, 5, 4, "Закрыть другие")
-        popup.menu.add(0, 6, 5, "Закрыть вкладку")
-        popup.setOnMenuItemClickListener { item ->
-            dialog.dismiss()
-            when (item.itemId) {
-                1 -> createTab(tabUrlOrNull(tab))
-                2 -> tab.webView.reload()
-                3 -> {
-                    selectTab(tab)
-                    toggleBookmark()
-                    renderChips()
-                }
-                4 -> copyToClipboard(tab.url)
-                5 -> tabs.toList().filter { it.id != tab.id }.forEach { closeTab(it) }
-                6 -> closeTab(tab)
-            }
-            true
-        }
-        popup.show()
-    }
-
-    private fun copyToClipboard(text: String) {
-        if (text.isBlank()) {
-            toast("Нечего копировать")
-            return
-        }
-        val manager = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        manager.setPrimaryClip(android.content.ClipData.newPlainText("Metrobrowser", text))
-        toast("Адрес скопирован")
-    }
-
-    private fun showBookmarks() {
-        showListPage(
-            "Закладки",
-            bookmarks,
-            onOpen = { navigate(it.url) },
-            onClear = {
-                bookmarks.clear()
-                saveLists()
-                syncStar()
-            },
-        )
-    }
-
-    private fun showHistory() {
-        showListPage(
-            "История",
-            history.take(60),
-            onOpen = { navigate(it.url) },
-            onClear = {
-                history.clear()
-                saveLists()
-            },
-        )
-    }
-
-    /* Полноценный экран списка вместо маленького диалога. */
-    private fun showListPage(titleText: String, entries: List<Entry>, onOpen: (Entry) -> Unit, onClear: () -> Unit) {
-        val dialog = Dialog(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(22).toFloat()
-                setColor(getColor(R.color.panel))
-            }
-        }
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        head.addView(TextView(this).apply {
-            text = titleText
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.ink))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        head.addView(TextView(this).apply {
-            text = "Очистить"
-            textSize = 12f
-            setTextColor(getColor(R.color.red))
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            setOnClickListener {
-                onClear()
-                dialog.dismiss()
-                toast("Удалено")
-            }
-        })
-        head.addView(TextView(this).apply {
-            text = "✕"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
-            setOnClickListener { dialog.dismiss() }
-        })
-        root.addView(head)
-
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(8), 0, 0)
-        }
-        if (entries.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = "Пока пусто"
-                textSize = 13f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.muted))
-                setPadding(0, dp(30), 0, dp(30))
-            })
-        }
-        entries.forEach { entry ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(9), dp(8), dp(9))
-                setOnClickListener {
-                    dialog.dismiss()
-                    onOpen(entry)
-                }
-            }
-            row.addView(badge(entry.title.trim().take(1).uppercase().ifBlank { "•" }, 30, R.color.chrome, R.color.ink))
-            row.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                addView(TextView(this@MainActivity).apply {
-                    text = entry.title
-                    textSize = 13f
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    setTextColor(getColor(R.color.ink))
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = entry.url
-                    textSize = 10.5f
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    setTextColor(getColor(R.color.muted))
-                })
-            })
-            list.addView(row)
-        }
-        val scroll = ScrollView(this)
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        dialog.setContentView(root)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.show()
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
-            (resources.displayMetrics.heightPixels * 0.8f).toInt(),
-        )
-    }
-
-    private fun showAbout() {
-        val dialog = Dialog(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(16))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(22).toFloat()
-                setColor(getColor(R.color.panel))
-            }
-        }
-        root.addView(TextView(this).apply {
-            text = "Metrobrowser 1.1"
-            textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.ink))
-        })
-        root.addView(TextView(this).apply {
-            text = "Браузер проекта Metro.\n\n" +
-                "Поиск по умолчанию — MetroSearch.\n" +
-                "Главная страница встроена в приложение: обои и закреплённые страницы " +
-                "хранятся в Local Storage и работают без интернета.\n\n" +
-                "Новое в 1.1: карточки вкладок с меню «три точки», меню из правого нижнего угла, " +
-                "иконка вкладки сверху — смахните вниз, чтобы закрыть."
-            textSize = 13f
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, dp(10), 0, dp(14))
-        })
-        root.addView(TextView(this).apply {
-            text = "Открыть MetroSearch"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.panel))
-            setPadding(0, dp(11), 0, dp(11))
-            background = rounded(R.color.ink, 12)
-            setOnClickListener {
-                dialog.dismiss()
-                navigate(SEARCH_URL)
-            }
-        })
-        dialog.setContentView(root)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.show()
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.9f).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        )
-    }
-
-    private fun sharePage() {
-        val tab = activeTab ?: return
-        if (tab.url.isBlank()) return
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "${tab.title}\n${tab.url}")
-        }
-        startActivity(Intent.createChooser(intent, "Поделиться"))
     }
 
     /* ── Служебное ───────────────────────────────────────── */
@@ -1068,6 +1909,36 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!receiverRegistered) {
+            try {
+                val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    registerReceiver(downloadReceiver, filter)
+                }
+                receiverRegistered = true
+            } catch (error: Exception) {
+                /* без приёмника обновление просто не запустится само */
+            }
+        }
+    }
+
+    override fun onStop() {
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(downloadReceiver)
+            } catch (error: Exception) {
+                /* уже снят */
+            }
+            receiverRegistered = false
+        }
+        super.onStop()
     }
 
     override fun onPause() {
@@ -1098,7 +1969,13 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         saveSession()
-        tabs.forEach { it.webView.destroy() }
+        tabs.forEach {
+            try {
+                it.webView.destroy()
+            } catch (error: Exception) {
+                /* уже освобождён */
+            }
+        }
         tabs.clear()
         super.onDestroy()
     }
@@ -1116,9 +1993,36 @@ class MainActivity : Activity() {
     }
 
     private fun hideKeyboard() {
-        val manager = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        manager.hideSoftInputFromWindow(address.windowToken, 0)
+        try {
+            val manager = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            manager.hideSoftInputFromWindow(address.windowToken, 0)
+        } catch (error: Exception) {
+            /* клавиатура уже скрыта */
+        }
         address.clearFocus()
+    }
+
+    /* Страховка от падений: диалог не показывается на закрывающемся экране,
+       а необработанная ошибка сохраняется, чтобы её можно было разобрать. */
+    private fun safeShow(dialog: Dialog) {
+        if (isFinishing || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed)) return
+        try {
+            dialog.show()
+        } catch (error: Exception) {
+            toast("Не удалось открыть окно")
+        }
+    }
+
+    private fun installCrashGuard() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                prefs.edit().putString("last_crash", error.stackTraceToString().take(6000)).apply()
+            } catch (inner: Exception) {
+                /* не мешаем падению */
+            }
+            previous?.uncaughtException(thread, error)
+        }
     }
 
     private fun hostOf(url: String): String = try {
@@ -1128,7 +2032,11 @@ class MainActivity : Activity() {
     }
 
     private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        try {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            /* окно уже закрыто */
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -1138,6 +2046,10 @@ class MainActivity : Activity() {
         private const val HOME_URL = "file:///android_asset/home.html"
         private const val START_URL = HOME_URL
         private const val SEARCH_URL = "https://1metroharta.github.io/metrosearch/"
+        private const val VERSION_URL = "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/package.json"
+        private const val APK_URL = "https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk"
+        private const val RELEASES_URL = "https://github.com/1metroharta/metrobrowser/releases"
+        private const val VERSION = "1.2.0"
         private const val REQ_FILE = 41
     }
 }

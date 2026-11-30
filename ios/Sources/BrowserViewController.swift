@@ -56,6 +56,13 @@ final class BrowserViewController: UIViewController {
         let title: String
     }
 
+    private static let seedHosts = [
+        "google.com", "youtube.com", "github.com", "ru.wikipedia.org", "yandex.ru",
+        "mail.ru", "vk.com", "ozon.ru", "wildberries.ru", "avito.ru", "kinopoisk.ru",
+        "dzen.ru", "rutube.ru", "t.me", "lenta.ru", "ria.ru", "gosuslugi.ru",
+        "1metroharta.github.io",
+    ]
+
     private final class Page {
         let id: Int
         let webView: WKWebView
@@ -86,6 +93,7 @@ final class BrowserViewController: UIViewController {
     private var nextPageId = 1
     private var history: [Entry] = []
     private var bookmarks: [Entry] = []
+    private var urlCache: [Entry] = []
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     private var activePage: Page? {
@@ -451,6 +459,65 @@ final class BrowserViewController: UIViewController {
         loadHome(page)
     }
 
+    private func closeAllPages() {
+        let all = pages
+        for page in all {
+            page.titleObservation?.invalidate()
+            page.webView.stopLoading()
+            page.webView.removeFromSuperview()
+            pages.removeAll { $0.id == page.id }
+        }
+        _ = createPage(loadStart: true)
+        persistSession()
+    }
+
+    private func toggleTranslate() {
+        guard let page = activePage, !isHome(page.url) else {
+            showToast("Сначала откройте страницу")
+            return
+        }
+        guard let path = Bundle.main.path(forResource: "translate", ofType: "js"),
+              let script = try? String(contentsOfFile: path, encoding: .utf8) else {
+            showToast("Скрипт перевода не найден")
+            return
+        }
+        page.webView.evaluateJavaScript(script) { [weak self] result, _ in
+            let on = (result as? String) == "on"
+            self?.showToast(on ? "Страница переведена на русский" : "Показан оригинал страницы")
+        }
+    }
+
+    private func showUpdateCenter() {
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.2.0"
+        guard let url = URL(string: "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/package.json") else { return }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            var latest: String?
+            if let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                latest = object["version"] as? String
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let has = latest.map { $0.compare(current, options: .numeric) == .orderedDescending } ?? false
+                let text: String
+                if let latest {
+                    text = has
+                        ? "Доступна версия \(latest). Установленная: \(current)."
+                        : "У вас последняя версия \(current)."
+                } else {
+                    text = "Не удалось проверить обновления. Проверьте интернет."
+                }
+                let alert = UIAlertController(title: "Центр обновления", message: text, preferredStyle: .alert)
+                if has, let latest, let link = URL(string: "https://github.com/1metroharta/metrobrowser/releases") {
+                    alert.addAction(UIAlertAction(title: "Обновиться до \(latest)", style: .default) { _ in
+                        UIApplication.shared.open(link)
+                    })
+                }
+                alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel))
+                self.present(alert, animated: true)
+            }
+        }.resume()
+    }
+
     private func duplicatePage(_ page: Page) {
         let copy = createPage(loadStart: false)
         if isHome(page.url) {
@@ -482,6 +549,21 @@ final class BrowserViewController: UIViewController {
         toggleBookmark()
     }
 
+    /* Кэш адресов: из него берутся подсказки и автодополнение «g → google.com». */
+    private func rememberURL(_ url: String, title: String) {
+        guard url.hasPrefix("http") else { return }
+        urlCache.removeAll { $0.url == url }
+        urlCache.insert(Entry(url: url, title: title), at: 0)
+        if urlCache.count > 200 { urlCache.removeLast(urlCache.count - 200) }
+        saveLists()
+    }
+
+    private func suggestionHosts() -> [String] {
+        var list = urlCache.map { hostOf($0.url) }
+        list.append(contentsOf: Self.seedHosts)
+        return list
+    }
+
     private func addHistory(url: String, title: String) {
         guard url.hasPrefix("http") else { return }
         history.removeAll { $0.url == url }
@@ -502,12 +584,17 @@ final class BrowserViewController: UIViewController {
            let list = try? JSONDecoder().decode([Entry].self, from: data) {
             bookmarks = list
         }
+        if let data = defaults.data(forKey: "mb.urlcache"),
+           let list = try? JSONDecoder().decode([Entry].self, from: data) {
+            urlCache = list
+        }
     }
 
     private func saveLists() {
         let defaults = UserDefaults.standard
         defaults.set(try? JSONEncoder().encode(history), forKey: "mb.history")
         defaults.set(try? JSONEncoder().encode(bookmarks), forKey: "mb.bookmarks")
+        defaults.set(try? JSONEncoder().encode(urlCache), forKey: "mb.urlcache")
     }
 
     @objc private func persistSession() {
@@ -545,10 +632,16 @@ final class BrowserViewController: UIViewController {
             CornerMenu.Item(title: "MetroSearch", glyph: "M") { [weak self] in
                 self?.navigate(Constants.searchURL)
             },
+            CornerMenu.Item(title: "Перевести страницу", glyph: "文") { [weak self] in
+                self?.toggleTranslate()
+            },
+            CornerMenu.Item(title: "Центр обновления", glyph: "↓") { [weak self] in
+                self?.showUpdateCenter()
+            },
             CornerMenu.Item(title: "Поделиться", glyph: "↗") { [weak self] in self?.sharePage() },
             CornerMenu.Item(title: "О браузере", glyph: "i") { [weak self] in self?.showAbout() },
         ]
-        present(CornerMenu(items: items, version: "1.1"), animated: true)
+        present(CornerMenu(items: items, version: "1.2"), animated: true)
     }
 
     @objc private func tabsTapped() {
@@ -573,6 +666,13 @@ final class BrowserViewController: UIViewController {
         sheet.onMore = { [weak self] index, anchor in
             guard let self, index >= 0, index < self.pages.count else { return }
             self.showTabActions(self.pages[index], anchor: anchor)
+        }
+        sheet.onCloseTab = { [weak self] index in
+            guard let self, index >= 0, index < self.pages.count else { return }
+            self.closePage(self.pages[index])
+        }
+        sheet.onCloseAll = { [weak self] in
+            self?.closeAllPages()
         }
         present(sheet, animated: true)
     }
@@ -666,14 +766,15 @@ final class BrowserViewController: UIViewController {
 
     private func showAbout() {
         let alert = UIAlertController(
-            title: "Metrobrowser 1.1",
+            title: "Metrobrowser 1.2",
             message: """
             Браузер проекта Metro.
             Поиск по умолчанию — MetroSearch.
             Главная страница встроена в приложение: обои и закреплённые страницы
             хранятся в Local Storage и работают без интернета.
-            Новое в 1.1: карточки вкладок с меню «⋯», меню из правого нижнего угла
-            и иконка вкладки сверху — смахните вниз, чтобы закрыть.
+            Новое в 1.2: вкладки закрываются кнопкой и все сразу, меню стало компактным,
+            появились перевод страниц, центр обновления и автодополнение адресов,
+            а главная страница получила конструктор, погоду, новости и матчи.
             Вкладки, закладки и история хранятся только на этом устройстве.
             """,
             preferredStyle: .alert
@@ -721,7 +822,23 @@ extension BrowserViewController: UITextFieldDelegate {
         return true
     }
 
+    @objc func addressEdited() {
+        guard addressField.isFirstResponder, let raw = addressField.text, !raw.isEmpty else { return }
+        let token = raw.trimmingCharacters(in: .whitespaces)
+        guard !token.isEmpty, !token.contains(" "), !token.contains("."), !token.contains("/") else { return }
+        let needle = token.lowercased()
+        guard let hit = suggestionHosts().first(where: { $0.hasPrefix(needle) && $0.count > needle.count }) else { return }
+        addressField.text = hit
+        if let start = addressField.position(from: addressField.beginningOfDocument, offset: token.count),
+           let range = addressField.textRange(from: start, to: addressField.endOfDocument) {
+            addressField.selectedTextRange = range
+        }
+    }
+
     func textFieldDidBeginEditing(_ textField: UITextField) {
+        if textField.allTargets.isEmpty {
+            textField.addTarget(self, action: #selector(addressEdited), for: .editingChanged)
+        }
         let end = textField.endOfDocument
         textField.selectedTextRange = textField.textRange(from: end, to: end)
     }
@@ -739,6 +856,7 @@ extension BrowserViewController: WKNavigationDelegate {
         page.url = webView.url?.absoluteString ?? page.url
         page.title = webView.title ?? page.url
         addHistory(url: page.url, title: page.title)
+        rememberURL(page.url, title: page.title)
         if page.id == activePageId {
             updateChrome()
         } else {

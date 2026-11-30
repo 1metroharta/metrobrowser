@@ -11,17 +11,31 @@ android {
         applicationId = "io.github.metroharta.metrobrowser"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         resourceConfigurations += listOf("ru", "en")
+    }
+
+    /* Постоянный ключ лежит в репозитории: без него каждая сборка в CI
+       подписывалась новым отладочным ключом, и обновление поверх старой
+       версии падало с ошибкой «Приложение не установлено». */
+    signingConfigs {
+        create("stable") {
+            storeFile = file("metrobrowser.keystore")
+            storePassword = "metrobrowser"
+            keyAlias = "metrobrowser"
+            keyPassword = "metrobrowser"
+            storeType = "PKCS12"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Сборка для установки из файла: подписываем отладочным ключом,
-            // платный ключ для Google Play здесь не нужен.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("stable")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("stable")
         }
     }
 
@@ -33,4 +47,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
 }

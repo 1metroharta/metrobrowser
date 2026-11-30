@@ -14,8 +14,8 @@
 <meta property="og:description" content="Браузер проекта Metro. Поиск — MetroSearch. Windows, Android, iOS.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="./icon-512.png">
-<link rel="stylesheet" href="./styles.css?v=13">
-<meta property="version" content="1.1.0">
+<link rel="stylesheet" href="./styles.css?v=20">
+<meta property="version" content="1.2.0">
 </head>
 <body>
 
@@ -23,7 +23,7 @@
   <a class="logo" href="./">
     <img src="./icon-192.png" alt="" width="30" height="30">
     <span>Metro<b>browser</b></span>
-    <i class="ver">1.1</i>
+    <i class="ver">1.2</i>
   </a>
   <nav class="topbar__nav">
     <a href="#features">Возможности</a>
@@ -51,7 +51,7 @@
           <a class="btn btn--primary" href="#download" data-os-jump>Скачать для <span data-os-name>вашей системы</span></a>
           <a class="btn btn--ghost" href="https://1metroharta.github.io/metrosearch/" target="_blank" rel="noopener">Открыть MetroSearch</a>
         </div>
-        <p class="hero__meta">Версия 1.1 · Windows · Android · iOS · сборки в GitHub Actions</p>
+        <p class="hero__meta">Версия 1.2 · Windows · Android · iOS · сборки в GitHub Actions</p>
       </div>
 
       <div class="mock reveal" aria-hidden="true">
@@ -100,17 +100,17 @@
       <article class="card reveal">
         <span class="card__icon card__icon--amber">▦</span>
         <h3>Главная страница с обоями</h3>
-        <p>Новое в 1.1: встроенная главная с поиском, закреплёнными страницами и любыми обоями. Хранится в Local Storage и открывается без интернета.</p>
+        <p>Новое в 1.2: конструктор главной — порядок разделов, виджеты погоды, новостей и матчей, обои и закреплённые страницы. Всё в Local Storage и работает без интернета.</p>
       </article>
       <article class="card reveal">
         <span class="card__icon">▤</span>
-        <h3>Вкладки-карточки</h3>
-        <p>Экран всех вкладок — вытянутые карточки с адресом и предпросмотром. У каждой меню «три точки»: дублировать, закрыть другие, обновить, в закладки.</p>
+        <h3>Группы вкладок</h3>
+        <p>Зажмите вкладку и перетащите на другую — они соберутся в группу с названием и цветом. У каждой вкладки кнопка «Закрыть вкладку», внизу — «Закрыть все вкладки».</p>
       </article>
       <article class="card reveal">
         <span class="card__icon">◗</span>
-        <h3>Меню из угла</h3>
-        <p>Меню «три точки» раскрывается из правого нижнего угла в левый верхний: история, закладки, загрузки, настройки и «О браузере» — на одном экране. Закрывается жестом.</p>
+        <h3>Компактное меню и перевод</h3>
+        <p>Меню «три точки» — небольшая карточка из правого нижнего угла: только нужные кнопки, тема, масштаб и перевод страницы на русский в реальном времени.</p>
       </article>
       <article class="card">
         <span class="card__icon card__icon--amber">◎</span>
@@ -166,11 +166,11 @@
         <header>
           <span class="dl__badge">Windows</span>
           <h3>Metrobrowser для Windows</h3>
-          <p class="dl__size">Windows 10/11 · x64 · версия 1.1 · установщик и портативная версия</p>
+          <p class="dl__size">Windows 10/11 · x64 · версия 1.2 · установщик и портативная версия</p>
         </header>
         <div class="dl__actions">
-          <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.1.0.exe">Скачать .exe</a>
-          <a class="btn btn--ghost btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Portable-1.1.0.exe">Портативная</a>
+          <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.2.0.exe">Скачать .exe</a>
+          <a class="btn btn--ghost btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Portable-1.2.0.exe">Портативная</a>
         </div>
         <p class="dl__note">SmartScreen может показать предупреждение: файл не подписан сертификатом. «Подробнее» → «Выполнить в любом случае».</p>
       </article>
@@ -179,7 +179,7 @@
         <header>
           <span class="dl__badge">Android</span>
           <h3>Metrobrowser для Android</h3>
-          <p class="dl__size">Android 8.0+ · версия 1.1 · APK, подпись для установки из файла</p>
+          <p class="dl__size">Android 8.0+ · версия 1.2 · APK с постоянной подписью: обновления ставятся поверх</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk">Скачать .apk</a>
@@ -192,7 +192,7 @@
         <header>
           <span class="dl__badge">iOS</span>
           <h3>Metrobrowser для iPhone</h3>
-          <p class="dl__size">iOS 15+ · версия 1.1 · сборка .ipa без подписи</p>
+          <p class="dl__size">iOS 15+ · версия 1.2 · сборка .ipa без подписи</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/ios-v1.0.0/metrobrowser.ipa">Скачать .ipa</a>

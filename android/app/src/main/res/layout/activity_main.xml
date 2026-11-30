@@ -7,14 +7,13 @@
     android:fitsSystemWindows="true">
 
     <LinearLayout
-        android:id="@+id/tabStrip"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="52dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="6dp"
-        android:paddingEnd="4dp"
-        android:background="@color/chrome">
+        android:paddingStart="10dp"
+        android:paddingEnd="6dp"
+        android:background="@color/background">
 
         <HorizontalScrollView
             android:layout_width="0dp"
@@ -33,8 +32,8 @@
 
         <ImageButton
             android:id="@+id/newTab"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/new_tab"
             android:src="@drawable/ic_plus"
@@ -46,24 +45,45 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="10dp"
-        android:paddingEnd="4dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="8dp"
         android:background="@color/background">
 
-        <EditText
+        <ImageButton
+            android:id="@+id/back"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_back"
+            android:tint="@color/muted" />
+
+        <ImageButton
+            android:id="@+id/forward"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/forward"
+            android:src="@drawable/ic_forward"
+            android:tint="@color/muted" />
+
+        <AutoCompleteTextView
             android:id="@+id/address"
             android:layout_width="0dp"
             android:layout_height="44dp"
             android:layout_weight="1"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
             android:background="@drawable/bg_address"
             android:hint="@string/address_hint"
             android:inputType="textUri"
             android:imeOptions="actionGo"
             android:maxLines="1"
+            android:singleLine="true"
+            android:completionThreshold="1"
             android:paddingStart="16dp"
-            android:paddingEnd="16dp"
+            android:paddingEnd="14dp"
             android:selectAllOnFocus="true"
             android:importantForAutofill="no"
             android:textColor="@color/ink"
@@ -71,22 +91,22 @@
             android:textSize="14sp" />
 
         <ImageButton
-            android:id="@+id/reload"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:id="@+id/translate"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/reload"
-            android:src="@drawable/ic_reload"
-            android:tint="@color/ink" />
+            android:contentDescription="@string/translate"
+            android:src="@drawable/ic_translate"
+            android:tint="@color/muted" />
 
         <ImageButton
             android:id="@+id/star"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/bookmark"
             android:src="@drawable/ic_star"
-            android:tint="@color/ink" />
+            android:tint="@color/muted" />
     </LinearLayout>
 
     <ProgressBar
@@ -104,63 +124,22 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@color/panel" />
+        android:background="@color/background" />
 
     <LinearLayout
+        android:id="@+id/bottomBar"
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center"
-        android:background="@color/chrome">
-
-        <ImageButton
-            android:id="@+id/back"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/back"
-            android:src="@drawable/ic_back"
-            android:tint="@color/ink" />
-
-        <ImageButton
-            android:id="@+id/forward"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/forward"
-            android:src="@drawable/ic_forward"
-            android:tint="@color/ink" />
-
-        <ImageButton
-            android:id="@+id/home"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/home"
-            android:src="@drawable/ic_home"
-            android:tint="@color/ink" />
-
-        <ImageButton
-            android:id="@+id/tabs"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/tabs"
-            android:src="@drawable/ic_tabs"
-            android:tint="@color/ink" />
-
-        <ImageButton
-            android:id="@+id/more"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/menu"
-            android:src="@drawable/ic_more"
-            android:tint="@color/ink" />
-    </LinearLayout>
+        android:gravity="center_vertical"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="10dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:elevation="10dp"
+        android:background="@drawable/bg_dock" />
 </LinearLayout>
