@@ -1,18 +1,18 @@
 /* Metrobrowser — офлайн-оболочка сайта и стартовой страницы */
 
-const CACHE = 'metrobrowser-site-v1';
+const CACHE = 'metrobrowser-site-v1.1';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
+  './styles.css?v=13',
   './app.js',
+  './app.js?v=13',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
   './start/',
   './start/index.html',
-  './start/start.css',
-  './start/start.js',
 ];
 
 self.addEventListener('install', (event) => {

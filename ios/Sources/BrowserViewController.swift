@@ -9,7 +9,9 @@ final class BrowserViewController: UIViewController {
     // MARK: - Константы
 
     private enum Constants {
-        static let startURL = "https://1metroharta.github.io/metrobrowser/start/"
+        /* Главная страница лежит в бандле и отдаётся по схеме mbhome://. */
+        static let homeURL = HomeSchemeHandler.url
+        static let startURL = HomeSchemeHandler.url
         static let searchURL = "https://1metroharta.github.io/metrosearch/"
         static let maxHistory = 500
     }
@@ -77,6 +79,7 @@ final class BrowserViewController: UIViewController {
     private let forwardButton = UIButton(type: .system)
     private let starButton = UIButton(type: .system)
     private let menuButton = UIButton(type: .system)
+    private let tabChip = UIButton(type: .system)
 
     private var pages: [Page] = []
     private var activePageId = 0
@@ -184,7 +187,8 @@ final class BrowserViewController: UIViewController {
 
         webContainer.backgroundColor = Palette.background
 
-        let stack = UIStackView(arrangedSubviews: [addressBar, progressView, webContainer, toolbar])
+        let tabBar = makeTabBar()
+        let stack = UIStackView(arrangedSubviews: [tabBar, addressBar, progressView, webContainer, toolbar])
         stack.axis = .vertical
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -195,10 +199,64 @@ final class BrowserViewController: UIViewController {
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            addressBar.heightAnchor.constraint(equalToConstant: 56),
+            tabBar.heightAnchor.constraint(equalToConstant: 42),
+            addressBar.heightAnchor.constraint(equalToConstant: 52),
             progressView.heightAnchor.constraint(equalToConstant: 2),
             toolbar.heightAnchor.constraint(equalToConstant: 52),
         ])
+    }
+
+    /* Верхняя панель телефона: только иконка вкладки и их число.
+       Нажатие — все вкладки, свайп вниз — закрыть текущую. */
+    private func makeTabBar() -> UIView {
+        let bar = UIView()
+        bar.backgroundColor = Palette.background
+
+        tabChip.translatesAutoresizingMaskIntoConstraints = false
+        tabChip.contentHorizontalAlignment = .leading
+        tabChip.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        tabChip.setTitleColor(Palette.ink, for: .normal)
+        tabChip.backgroundColor = Palette.panel
+        tabChip.layer.cornerRadius = 12
+        tabChip.layer.borderWidth = 1
+        tabChip.layer.borderColor = Palette.line.cgColor
+        tabChip.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 12)
+        tabChip.addTarget(self, action: #selector(tabsTapped), for: .touchUpInside)
+
+        let hint = UILabel()
+        hint.text = "Потяните вниз — закрыть вкладку"
+        hint.font = .systemFont(ofSize: 10.5)
+        hint.textColor = Palette.muted
+        hint.translatesAutoresizingMaskIntoConstraints = false
+
+        bar.addSubview(tabChip)
+        bar.addSubview(hint)
+        NSLayoutConstraint.activate([
+            tabChip.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 12),
+            tabChip.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            tabChip.heightAnchor.constraint(equalToConstant: 34),
+            hint.leadingAnchor.constraint(equalTo: tabChip.trailingAnchor, constant: 10),
+            hint.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+        ])
+
+        tabChip.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(handleTabChipPan(_:))))
+        return bar
+    }
+
+    @objc private func handleTabChipPan(_ gesture: UIPanGestureRecognizer) {
+        let translation = gesture.translation(in: view)
+        switch gesture.state {
+        case .changed:
+            tabChip.transform = CGAffineTransform(translationX: 0, y: max(0, translation.y) * 0.6)
+        case .ended, .cancelled:
+            tabChip.transform = .identity
+            if translation.y > 40, let page = activePage {
+                closePage(page)
+                showToast("Вкладка закрыта")
+            }
+        default:
+            tabChip.transform = .identity
+        }
     }
 
     private func icon(_ name: String) -> UIImage? {
@@ -222,6 +280,7 @@ final class BrowserViewController: UIViewController {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         configuration.websiteDataStore = .default()
+        configuration.setURLSchemeHandler(HomeSchemeHandler(), forURLScheme: HomeSchemeHandler.scheme)
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -321,11 +380,35 @@ final class BrowserViewController: UIViewController {
         return host.contains(".") && !host.hasPrefix(".") && !host.hasSuffix(".")
     }
 
+    private func isHome(_ url: String?) -> Bool {
+        guard let url, !url.isEmpty else { return true }
+        return url.hasPrefix(HomeSchemeHandler.url)
+    }
+
+    private func hostOf(_ url: String) -> String {
+        guard let host = URL(string: url)?.host else { return url }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    private func updateChip() {
+        let page = activePage
+        let home = isHome(page?.url)
+        let source = (page?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let letter = source.isEmpty ? "•" : String(source.prefix(1)).uppercased()
+        tabChip.setTitle(home ? "⌂   \(pages.count)" : "\(letter)   \(pages.count)", for: .normal)
+    }
+
     private func updateChrome() {
         guard let page = activePage else { return }
+        let home = isHome(page.url)
         if !addressField.isFirstResponder {
-            addressField.text = page.url.isEmpty ? nil : page.url
+            addressField.text = home ? nil : page.url
         }
+        addressField.placeholder = home ? "Главная страница" : "Адрес или запрос в MetroSearch"
+        title = home
+            ? "Главная страница — Metrobrowser"
+            : (page.title.isEmpty ? "Metrobrowser" : "\(page.title) — Metrobrowser")
+        updateChip()
         backButton.isEnabled = page.webView.canGoBack
         forwardButton.isEnabled = page.webView.canGoForward
         backButton.alpha = page.webView.canGoBack ? 1 : 0.35
@@ -351,15 +434,30 @@ final class BrowserViewController: UIViewController {
         guard let page = activePage else { return }
         if page.webView.isLoading {
             page.webView.stopLoading()
-        } else if page.url.isEmpty {
-            navigate(Constants.startURL)
+        } else if isHome(page.url) {
+            loadHome(page)
         } else {
             page.webView.reload()
         }
     }
 
+    private func loadHome(_ page: Page) {
+        guard let url = URL(string: Constants.homeURL) else { return }
+        page.webView.load(URLRequest(url: url))
+    }
+
     @objc private func homeTapped() {
-        navigate(Constants.startURL)
+        guard let page = activePage else { return }
+        loadHome(page)
+    }
+
+    private func duplicatePage(_ page: Page) {
+        let copy = createPage(loadStart: false)
+        if isHome(page.url) {
+            loadHome(copy)
+        } else if let url = URL(string: page.url) {
+            copy.webView.load(URLRequest(url: url))
+        }
     }
 
     // MARK: - Закладки, история
@@ -433,57 +531,79 @@ final class BrowserViewController: UIViewController {
     // MARK: - Меню
 
     @objc private func menuTapped() {
-        let sheet = UIAlertController(title: "Metrobrowser", message: nil, preferredStyle: .actionSheet)
-        sheet.addAction(UIAlertAction(title: "Новая вкладка", style: .default) { [weak self] _ in
-            _ = self?.createPage(loadStart: true)
-        })
-        sheet.addAction(UIAlertAction(title: "Обновить", style: .default) { [weak self] _ in
-            self?.reloadTapped()
-        })
-        sheet.addAction(UIAlertAction(title: "Закладки", style: .default) { [weak self] _ in
-            self?.showBookmarks()
-        })
-        sheet.addAction(UIAlertAction(title: "История", style: .default) { [weak self] _ in
-            self?.showHistory()
-        })
-        sheet.addAction(UIAlertAction(title: "Найти в MetroSearch", style: .default) { [weak self] _ in
-            self?.navigate(Constants.searchURL)
-        })
-        sheet.addAction(UIAlertAction(title: "Поделиться страницей", style: .default) { [weak self] _ in
-            self?.sharePage()
-        })
-        sheet.addAction(UIAlertAction(title: "Закрыть вкладку", style: .destructive) { [weak self] _ in
-            guard let self, let page = self.activePage else { return }
-            self.closePage(page)
-        })
-        sheet.addAction(UIAlertAction(title: "О браузере", style: .default) { [weak self] _ in
-            self?.showAbout()
-        })
-        sheet.addAction(UIAlertAction(title: "Отмена", style: .cancel))
-        present(sheet, animated: true)
-        if let popover = sheet.popoverPresentationController {
-            popover.sourceView = menuButton
-            popover.sourceRect = menuButton.bounds
-        }
+        let items: [CornerMenu.Item] = [
+            CornerMenu.Item(title: "История", glyph: "◷") { [weak self] in self?.showHistory() },
+            CornerMenu.Item(title: "Закладки", glyph: "★") { [weak self] in self?.showBookmarks() },
+            CornerMenu.Item(title: "Новая вкладка", glyph: "+") { [weak self] in
+                _ = self?.createPage(loadStart: true)
+            },
+            CornerMenu.Item(title: "Дублировать", glyph: "⧉") { [weak self] in
+                guard let self, let page = self.activePage else { return }
+                self.duplicatePage(page)
+            },
+            CornerMenu.Item(title: "Обновить", glyph: "⟳") { [weak self] in self?.reloadTapped() },
+            CornerMenu.Item(title: "MetroSearch", glyph: "M") { [weak self] in
+                self?.navigate(Constants.searchURL)
+            },
+            CornerMenu.Item(title: "Поделиться", glyph: "↗") { [weak self] in self?.sharePage() },
+            CornerMenu.Item(title: "О браузере", glyph: "i") { [weak self] in self?.showAbout() },
+        ]
+        present(CornerMenu(items: items, version: "1.1"), animated: true)
     }
 
     @objc private func tabsTapped() {
-        let sheet = UIAlertController(title: "Вкладки", message: nil, preferredStyle: .actionSheet)
-        for page in pages {
-            let mark = page.id == activePageId ? "• " : ""
-            sheet.addAction(UIAlertAction(title: mark + page.title, style: .default) { [weak self] _ in
-                self?.selectPage(page)
-            })
+        guard !pages.isEmpty else { return }
+        let infos = pages.map { page in
+            TabsSheet.Info(
+                title: page.title,
+                host: isHome(page.url) ? "главная страница" : hostOf(page.url),
+                glyph: isHome(page.url) ? "⌂" : String(page.title.prefix(1)).uppercased(),
+                isHome: isHome(page.url),
+                isActive: page.id == activePageId
+            )
         }
-        sheet.addAction(UIAlertAction(title: "Новая вкладка", style: .default) { [weak self] _ in
+        let sheet = TabsSheet(tabs: infos)
+        sheet.onSelect = { [weak self] index in
+            guard let self, index >= 0, index < self.pages.count else { return }
+            self.selectPage(self.pages[index])
+        }
+        sheet.onNew = { [weak self] in
             _ = self?.createPage(loadStart: true)
+        }
+        sheet.onMore = { [weak self] index, anchor in
+            guard let self, index >= 0, index < self.pages.count else { return }
+            self.showTabActions(self.pages[index], anchor: anchor)
+        }
+        present(sheet, animated: true)
+    }
+
+    private func showTabActions(_ page: Page, anchor: UIView) {
+        let sheet = UIAlertController(title: page.title, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Дублировать вкладку", style: .default) { [weak self] _ in
+            self?.duplicatePage(page)
+        })
+        sheet.addAction(UIAlertAction(title: "Обновить", style: .default) { _ in
+            page.webView.reload()
+        })
+        sheet.addAction(UIAlertAction(title: "Копировать адрес", style: .default) { [weak self] _ in
+            UIPasteboard.general.string = page.url
+            self?.showToast("Адрес скопирован")
+        })
+        sheet.addAction(UIAlertAction(title: "Закрыть другие", style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            for other in self.pages where other.id != page.id {
+                self.closePage(other)
+            }
+        })
+        sheet.addAction(UIAlertAction(title: "Закрыть вкладку", style: .destructive) { [weak self] _ in
+            self?.closePage(page)
         })
         sheet.addAction(UIAlertAction(title: "Отмена", style: .cancel))
-        present(sheet, animated: true)
         if let popover = sheet.popoverPresentationController {
-            popover.sourceView = view
-            popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 60, width: 1, height: 1)
+            popover.sourceView = anchor
+            popover.sourceRect = anchor.bounds
         }
+        present(sheet, animated: true)
     }
 
     private func showBookmarks() {
@@ -546,10 +666,14 @@ final class BrowserViewController: UIViewController {
 
     private func showAbout() {
         let alert = UIAlertController(
-            title: "Metrobrowser 1.0",
+            title: "Metrobrowser 1.1",
             message: """
             Браузер проекта Metro.
             Поиск по умолчанию — MetroSearch.
+            Главная страница встроена в приложение: обои и закреплённые страницы
+            хранятся в Local Storage и работают без интернета.
+            Новое в 1.1: карточки вкладок с меню «⋯», меню из правого нижнего угла
+            и иконка вкладки сверху — смахните вниз, чтобы закрыть.
             Вкладки, закладки и история хранятся только на этом устройстве.
             """,
             preferredStyle: .alert
@@ -616,8 +740,9 @@ extension BrowserViewController: WKNavigationDelegate {
         page.title = webView.title ?? page.url
         addHistory(url: page.url, title: page.title)
         if page.id == activePageId {
-            title = "\(page.title) — Metrobrowser"
             updateChrome()
+        } else {
+            updateChip()
         }
         progressView.isHidden = true
     }
@@ -641,7 +766,7 @@ extension BrowserViewController: WKNavigationDelegate {
     ) {
         if let url = navigationAction.request.url,
            let scheme = url.scheme?.lowercased(),
-           !["http", "https", "about", "file", "data", "blob"].contains(scheme) {
+           !["http", "https", "about", "file", "data", "blob", HomeSchemeHandler.scheme].contains(scheme) {
             UIApplication.shared.open(url)
             decisionHandler(.cancel)
             return

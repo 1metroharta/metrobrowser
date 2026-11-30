@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Metrobrowser</string>
     <string name="address_hint">Адрес или запрос в MetroSearch</string>
+    <string name="home_page">Главная страница</string>
     <string name="new_tab">Новая вкладка</string>
     <string name="reload">Обновить</string>
     <string name="bookmark">Закладка</string>

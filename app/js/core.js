@@ -43,6 +43,7 @@
 
   MB.IS_APP = typeof window.metrobrowser === 'object' && window.metrobrowser !== null;
   MB.HISTORY_LIMIT = 600;
+  MB.HOME_TITLE = 'Главная страница';
 
   /* ── Мелочи ────────────────────────────────────────────── */
 
@@ -82,7 +83,15 @@
 
   MB.el = {
     tabs: $('tabs'),
+    tabsOverview: $('tabsOverviewBtn'),
+    tabspane: $('tabspane'),
+    tabCards: $('tabCards'),
+    tabCount: $('tabCount'),
+    tabsNew: $('tabsNewBtn'),
     newTab: $('newTabBtn'),
+    mobileTab: $('mobileTab'),
+    mobileTabIcon: $('mobileTabIcon'),
+    mobileTabCount: $('mobileTabCount'),
     back: $('backBtn'),
     forward: $('forwardBtn'),
     reload: $('reloadBtn'),
@@ -92,27 +101,26 @@
     suggest: $('suggest'),
     star: $('starBtn'),
     menu: $('menuBtn'),
-    panel: $('panel'),
     bookmarksBar: $('bookmarksBar'),
     progress: $('progress'),
     views: $('views'),
-    newtab: $('newtab'),
-    newtabForm: $('newtabForm'),
-    newtabInput: $('newtabInput'),
-    shortcuts: $('shortcuts'),
-    recents: $('recents'),
-    recentsList: $('recentsList'),
-    runtimeNote: $('runtimeNote'),
+    homeFrame: $('homeFrame'),
+    homeWrap: $('homeWrap'),
     findbar: $('findbar'),
     findInput: $('findInput'),
     findCount: $('findCount'),
     findPrev: $('findPrev'),
     findNext: $('findNext'),
     findClose: $('findClose'),
-    sheet: $('sheet'),
-    sheetTitle: $('sheetTitle'),
-    sheetBody: $('sheetBody'),
-    sheetTools: $('sheetTools'),
+    dock: $('dock'),
+    dockPanel: $('dockPanel'),
+    dockView: $('dockView'),
+    dockViewTitle: $('dockViewTitle'),
+    dockViewBody: $('dockViewBody'),
+    dockViewTools: $('dockViewTools'),
+    dockBack: $('dockBack'),
+    dockVersion: $('dockVersion'),
+    dockBookmarksBar: $('dockBookmarksBar'),
     zoomValue: $('zoomValue'),
     toast: $('toast'),
     themeSeg: $('themeSeg'),
@@ -156,7 +164,16 @@
   MB.createTab = (url, options) => {
     const opts = Object.assign({ activate: true }, options || {});
     const id = ++tabSeq;
-    const tab = { id, url: '', title: 'Новая вкладка', favicon: '', loading: false, zoom: 1, view: null, findMatch: null };
+    const tab = {
+      id,
+      url: '',
+      title: MB.HOME_TITLE,
+      favicon: '',
+      loading: false,
+      zoom: 1,
+      view: null,
+      findMatch: null,
+    };
 
     if (MB.IS_APP) {
       const view = document.createElement('webview');
@@ -193,13 +210,20 @@
     });
 
     view.addEventListener('did-navigate', (event) => {
-      tab.url = event.url || '';
-      tab.title = view.getTitle() || tab.url;
-      if (tab === MB.activeTab()) {
-        el.omni.value = tab.url;
-        el.newtab.hidden = true;
+      /* about:blank — это возврат на встроенную главную страницу. */
+      const url = event.url && event.url !== 'about:blank' ? event.url : '';
+      tab.url = url;
+      if (url) {
+        tab.title = view.getTitle() || url;
+      } else {
+        tab.title = MB.HOME_TITLE;
+        tab.favicon = '';
       }
-      MB.addHistory(tab.url, tab.title);
+      if (tab === MB.activeTab()) {
+        el.omni.value = url;
+        MB.ui?.showHome?.(!url);
+      }
+      if (url) MB.addHistory(url, tab.title);
       MB.ui?.syncNavButtons?.();
       MB.ui?.renderTabs?.();
       MB.saveSession();
@@ -213,6 +237,7 @@
     });
 
     view.addEventListener('page-title-updated', (event) => {
+      if (!tab.url) return;
       tab.title = event.title || tab.title;
       if (tab === MB.activeTab()) document.title = `${tab.title} — Metrobrowser`;
       MB.ui?.renderTabs?.();
@@ -263,6 +288,7 @@
     MB.ui?.syncStar?.();
     MB.updateZoomLabel();
     el.omni.value = skipNavigate ? '' : tab.url || '';
+    if (!tab.url) el.omni.placeholder = MB.HOME_TITLE;
     document.title = tab.title ? `${tab.title} — Metrobrowser` : 'Metrobrowser';
     MB.ui?.afterSelect?.();
   };
@@ -324,7 +350,7 @@
     }
     if (current === MB.activeTab()) {
       el.omni.value = target;
-      el.newtab.hidden = true;
+      MB.ui?.showHome?.(false);
       el.omni.blur();
     }
     MB.closeSuggest();
@@ -334,7 +360,48 @@
     MB.saveSession();
   };
 
-  MB.goHome = () => MB.navigate(MB.engine().home);
+  /* ── Главная страница ──────────────────────────────────── */
+
+  MB.isHomeTab = (tab) => Boolean(tab) && !tab.url;
+
+  MB.openHome = () => {
+    const tab = MB.activeTab();
+    if (!tab) {
+      MB.createTab('', { activate: true });
+      return;
+    }
+    tab.url = '';
+    tab.title = MB.HOME_TITLE;
+    tab.favicon = '';
+    if (tab.view) {
+      try {
+        tab.view.loadURL('about:blank');
+      } catch {
+        /* вкладка без webview */
+      }
+    }
+    MB.selectTab(tab.id, { skipNavigate: true });
+  };
+
+  MB.duplicateTab = (id) => {
+    const tab = MB.tabs.get(id || activeId);
+    if (!tab) return null;
+    return MB.createTab(tab.url || '', { activate: true });
+  };
+
+  MB.copyAddress = async () => {
+    const tab = MB.activeTab();
+    if (!tab || !tab.url) {
+      MB.toast('У главной страницы нет адреса');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(tab.url);
+      MB.toast('Адрес скопирован');
+    } catch {
+      MB.toast(tab.url);
+    }
+  };
 
   /* ── Подсказки в адресной строке ───────────────────────── */
 

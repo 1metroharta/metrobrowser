@@ -1,0 +1,33 @@
+/* Metrobrowser — раскладка главной страницы.
+   Источник один: app/home.html. Скрипт копирует его туда, где он нужен:
+   docs/start/ (сайт), android/ (asset) и ios/ (ресурс бандла).
+
+   Запуск: npm run sync-home */
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+const read = () => fs.readFile(path.join(ROOT, 'app', 'home.html'), 'utf8');
+
+async function put(relative, content) {
+  const target = path.join(ROOT, relative);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, content);
+  console.log(`home → ${relative}`);
+}
+
+const source = await read();
+
+/* Сайт: страница «Старт» лежит на уровень ниже, поэтому иконка на уровень выше. */
+await put('docs/start/index.html', source.replace('href="./icon-192.png"', 'href="../icon-192.png"'));
+
+/* Android: файл читается через file:///android_asset/home.html */
+await put('android/app/src/main/assets/home.html', source);
+
+/* iOS: файл кладётся в бандл как ресурс с плоским именем. */
+await put('ios/Sources/Resources/home.html', source);
+
+console.log('Готово: главная страница разложена.');

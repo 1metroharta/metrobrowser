@@ -14,7 +14,8 @@
 <meta property="og:description" content="Браузер проекта Metro. Поиск — MetroSearch. Windows, Android, iOS.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="./icon-512.png">
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=13">
+<meta property="version" content="1.1.0">
 </head>
 <body>
 
@@ -22,6 +23,7 @@
   <a class="logo" href="./">
     <img src="./icon-192.png" alt="" width="30" height="30">
     <span>Metro<b>browser</b></span>
+    <i class="ver">1.1</i>
   </a>
   <nav class="topbar__nav">
     <a href="#features">Возможности</a>
@@ -38,7 +40,7 @@
 <main>
   <section class="hero">
     <div class="hero__grid">
-      <div class="hero__text">
+      <div class="hero__text reveal">
         <p class="eyebrow"><span class="dot dot--red"></span> Проект Metro · открытый код</p>
         <h1>Браузер,<br>который знает<br><em>дорогу</em></h1>
         <p class="lede">
@@ -49,10 +51,10 @@
           <a class="btn btn--primary" href="#download" data-os-jump>Скачать для <span data-os-name>вашей системы</span></a>
           <a class="btn btn--ghost" href="https://1metroharta.github.io/metrosearch/" target="_blank" rel="noopener">Открыть MetroSearch</a>
         </div>
-        <p class="hero__meta">Windows · Android · iOS · сборки в GitHub Actions</p>
+        <p class="hero__meta">Версия 1.1 · Windows · Android · iOS · сборки в GitHub Actions</p>
       </div>
 
-      <div class="mock" aria-hidden="true">
+      <div class="mock reveal" aria-hidden="true">
         <div class="mock__tabs">
           <span class="mock__tab is-active"><i></i>MetroSearch</span>
           <span class="mock__tab"><i></i>Расписание</span>
@@ -85,15 +87,30 @@
   </section>
 
   <section class="section" id="features">
-    <header class="section__head">
+    <header class="section__head reveal">
       <h2>Возможности</h2>
       <p>Всё, что нужно от ежедневного браузера — без подписок и рекламы на стартовой странице.</p>
     </header>
     <div class="cards">
-      <article class="card">
+      <article class="card reveal">
         <span class="card__icon card__icon--red">◧</span>
         <h3>Вкладки как линии метро</h3>
         <p>Открывайте сколько нужно, закрывайте средней кнопкой мыши, переключайтесь с клавиатуры. Сессия восстанавливается после перезапуска.</p>
+      </article>
+      <article class="card reveal">
+        <span class="card__icon card__icon--amber">▦</span>
+        <h3>Главная страница с обоями</h3>
+        <p>Новое в 1.1: встроенная главная с поиском, закреплёнными страницами и любыми обоями. Хранится в Local Storage и открывается без интернета.</p>
+      </article>
+      <article class="card reveal">
+        <span class="card__icon">▤</span>
+        <h3>Вкладки-карточки</h3>
+        <p>Экран всех вкладок — вытянутые карточки с адресом и предпросмотром. У каждой меню «три точки»: дублировать, закрыть другие, обновить, в закладки.</p>
+      </article>
+      <article class="card reveal">
+        <span class="card__icon">◗</span>
+        <h3>Меню из угла</h3>
+        <p>Меню «три точки» раскрывается из правого нижнего угла в левый верхний: история, закладки, загрузки, настройки и «О браузере» — на одном экране. Закрывается жестом.</p>
       </article>
       <article class="card">
         <span class="card__icon card__icon--amber">◎</span>
@@ -139,7 +156,7 @@
   </section>
 
   <section class="section section--download" id="download">
-    <header class="section__head">
+    <header class="section__head reveal">
       <h2>Скачать</h2>
       <p>Сборки собираются автоматически на GitHub Actions из этого репозитория. Android и iOS ставятся из файла — аккаунт разработчика не нужен.</p>
     </header>
@@ -149,11 +166,11 @@
         <header>
           <span class="dl__badge">Windows</span>
           <h3>Metrobrowser для Windows</h3>
-          <p class="dl__size">Windows 10/11 · x64 · установщик и портативная версия</p>
+          <p class="dl__size">Windows 10/11 · x64 · версия 1.1 · установщик и портативная версия</p>
         </header>
         <div class="dl__actions">
-          <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.0.0.exe">Скачать .exe</a>
-          <a class="btn btn--ghost btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Portable-1.0.0.exe">Портативная</a>
+          <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.1.0.exe">Скачать .exe</a>
+          <a class="btn btn--ghost btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Portable-1.1.0.exe">Портативная</a>
         </div>
         <p class="dl__note">SmartScreen может показать предупреждение: файл не подписан сертификатом. «Подробнее» → «Выполнить в любом случае».</p>
       </article>
@@ -162,7 +179,7 @@
         <header>
           <span class="dl__badge">Android</span>
           <h3>Metrobrowser для Android</h3>
-          <p class="dl__size">Android 8.0+ · APK, подпись для установки из файла</p>
+          <p class="dl__size">Android 8.0+ · версия 1.1 · APK, подпись для установки из файла</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk">Скачать .apk</a>
@@ -175,7 +192,7 @@
         <header>
           <span class="dl__badge">iOS</span>
           <h3>Metrobrowser для iPhone</h3>
-          <p class="dl__size">iOS 15+ · сборка .ipa без подписи</p>
+          <p class="dl__size">iOS 15+ · версия 1.1 · сборка .ipa без подписи</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/ios-v1.0.0/metrobrowser.ipa">Скачать .ipa</a>
@@ -190,7 +207,7 @@
     </div>
   </section>
 
-  <section class="section section--split" id="android-install">
+  <section class="section section--split reveal" id="android-install">
     <div>
       <h2>Установка APK</h2>
       <ol class="steps">
@@ -204,7 +221,7 @@
     <div id="ios-free">
       <h2>iPhone: бесплатные способы</h2>
       <ol class="steps">
-        <li><b>Без ПК:</b> откройте этот сайт в Safari → «Поделиться» → «На экран „Домой“». Получится приложение с тем же стартовым экраном и MetroSearch.</li>
+        <li><b>Без ПК:</b> откройте этот сайт в Safari → «Поделиться» → «На экран „Домой“». Получится приложение с той же главной страницей и MetroSearch.</li>
         <li><b>С ПК, на 7 дней:</b> Sideloadly или AltStore с обычным (бесплатным) Apple ID подписывают <code>.ipa</code> и устанавливают на телефон. Раз в неделю нужно подписывать заново.</li>
         <li><b>Дольше:</b> платный аккаунт разработчика Apple ($99/год) или сборка в Xcode на Mac со своим Apple ID.</li>
       </ol>
@@ -212,7 +229,7 @@
     </div>
   </section>
 
-  <section class="section section--metro" id="metrosearch">
+  <section class="section section--metro reveal" id="metrosearch">
     <div class="metro__mark" aria-hidden="true">
       <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#111318"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
     </div>
@@ -231,7 +248,7 @@
   </section>
 
   <section class="section" id="build">
-    <header class="section__head">
+    <header class="section__head reveal">
       <h2>Собрать самому</h2>
       <p>Один репозиторий: интерфейс браузера, оболочка Electron, приложение Android и iOS.</p>
     </header>
@@ -254,7 +271,7 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
   </section>
 
   <section class="section section--faq">
-    <header class="section__head"><h2>Вопросы</h2></header>
+    <header class="section__head reveal"><h2>Вопросы</h2></header>
     <details>
       <summary>Почему антивирус ругается на .exe?</summary>
       <p>Сборка не подписана платным сертификатом кода. SmartScreen предупреждает о любом новом неподписанном файле — это не вирус. Проверить можно, собрав приложение самостоятельно из исходников.</p>
@@ -265,7 +282,7 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
     </details>
     <details>
       <summary>Куда уходят мои данные?</summary>
-      <p>Никуда. История, закладки, настройки и сессия хранятся в локальном профиле приложения. Поисковые запросы уходят только в выбранную поисковую систему.</p>
+      <p>Никуда. История, закладки, настройки, обои и закреплённые страницы главной хранятся в локальном профиле приложения. Поисковые запросы уходят только в выбранную поисковую систему.</p>
     </details>
     <details>
       <summary>Есть ли синхронизация между устройствами?</summary>
@@ -298,6 +315,6 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
   <p class="footer__fine">© <span data-year>2026</span> Metro project · MIT · сайт работает на GitHub Pages</p>
 </footer>
 
-<script src="./app.js" type="module"></script>
+<script src="./app.js?v=13" type="module"></script>
 </body>
 </html>

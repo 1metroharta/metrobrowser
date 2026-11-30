@@ -1,6 +1,6 @@
 {
   "name": "metrobrowser",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Metrobrowser — браузер проекта Metro с поиском MetroSearch",
   "author": "1metroharta",
@@ -11,6 +11,7 @@
     "serve": "node tools/serve.mjs",
     "site": "node tools/serve.mjs docs 4173",
     "icons": "node tools/make-icons.mjs",
+    "sync-home": "node tools/sync-home.mjs",
     "dist": "electron-builder --win nsis portable",
     "dist:linux": "electron-builder --linux AppImage"
   },

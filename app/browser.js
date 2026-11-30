@@ -6,7 +6,8 @@
 (function () {
   'use strict';
 
-  const parts = ['./js/core.js', './js/ui.js'];
+  /* ?v= — чтобы после обновления браузер не держал старые скрипты в кэше. */
+  const parts = ['./js/core.js?v=13', './js/ui.js?v=13'];
 
   function load(src) {
     return new Promise((resolve, reject) => {

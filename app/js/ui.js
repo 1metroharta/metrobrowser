@@ -1,5 +1,5 @@
-/* Metrobrowser — интерфейс: вкладки, меню, шторки, поиск по странице,
-   клавиатура и запуск. Работает поверх window.MB из app/js/core.js. */
+/* Metrobrowser — интерфейс версии 1.1: вкладки-карточки, мобильная панель,
+   меню из правого нижнего угла, полноэкранные разделы. Работает поверх window.MB. */
 
 (function () {
   'use strict';
@@ -11,51 +11,67 @@
   const esc = MB.esc;
   const ui = (MB.ui = MB.ui || {});
 
-  let toastTimer = 0;
+  /* ── Вкладки: полоса и мобильная иконка ─────────────────── */
 
-  /* ── Вкладки ───────────────────────────────────────────── */
+  const initial = (tab) => (tab && tab.title ? tab.title.trim().charAt(0).toUpperCase() : 'M') || 'M';
+
+  const faviconMarkup = (tab) =>
+    tab && tab.favicon
+      ? `<img src="${esc(tab.favicon)}" alt="">`
+      : esc(initial(tab));
 
   ui.renderTabs = () => {
-    el.tabs.innerHTML = '';
-    for (const tab of MB.tabs.values()) {
-      const node = document.createElement('div');
-      node.className = `tab${tab.id === MB.activeId() ? ' is-active' : ''}`;
-      node.dataset.tabId = String(tab.id);
-      const letter = (tab.title || 'M').trim().charAt(0).toUpperCase() || 'M';
-      node.innerHTML = `
-        <span class="tab__favicon">${tab.favicon ? `<img src="${esc(tab.favicon)}" alt="">` : esc(letter)}</span>
-        <span class="tab__title">${esc(tab.title || 'Новая вкладка')}</span>
-        <button class="tab__close" type="button" aria-label="Закрыть вкладку">✕</button>`;
-      node.addEventListener('click', (event) => {
-        if (event.target.closest('.tab__close')) {
-          event.stopPropagation();
-          MB.closeTab(tab.id);
-          return;
-        }
-        MB.selectTab(tab.id);
-      });
-      node.addEventListener('auxclick', (event) => {
-        if (event.button === 1) MB.closeTab(tab.id);
-      });
-      el.tabs.append(node);
+    if (el.tabs) {
+      el.tabs.innerHTML = '';
+      for (const tab of MB.tabs.values()) {
+        const node = document.createElement('div');
+        node.className = `tab${tab.id === MB.activeId() ? ' is-active' : ''}`;
+        node.dataset.tabId = String(tab.id);
+        node.innerHTML = `
+          <span class="tab__favicon">${faviconMarkup(tab)}</span>
+          <span class="tab__title">${esc(tab.title || MB.HOME_TITLE)}</span>
+          ${tab.loading ? '<span class="tab__dot" title="Загружается"></span>' : ''}
+          <button class="tab__close" type="button" aria-label="Закрыть вкладку">✕</button>`;
+        node.addEventListener('click', (event) => {
+          if (event.target.closest('.tab__close')) {
+            event.stopPropagation();
+            MB.closeTab(tab.id);
+            return;
+          }
+          MB.selectTab(tab.id);
+        });
+        node.addEventListener('auxclick', (event) => {
+          if (event.button === 1) MB.closeTab(tab.id);
+        });
+        el.tabs.append(node);
+      }
     }
+
+    const tab = MB.activeTab();
+    if (el.mobileTabIcon) el.mobileTabIcon.innerHTML = tab && tab.url ? faviconMarkup(tab) : '⌂';
+    if (el.mobileTabCount) el.mobileTabCount.textContent = String(MB.tabs.size);
+    if (el.tabCount) el.tabCount.textContent = String(MB.tabs.size);
+    if (el.tabspane && !el.tabspane.hidden) ui.renderTabCards();
   };
 
   ui.syncTabUi = () => {
     const tab = MB.activeTab();
-    el.progress.hidden = !(tab && tab.loading);
+    if (el.progress) el.progress.hidden = !(tab && tab.loading);
+    if (!el.reload) return;
     el.reload.innerHTML =
       tab && tab.loading
         ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
         : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    ui.renderTabs();
   };
 
   ui.syncNavButtons = () => {
     const tab = MB.activeTab();
     const view = tab && tab.view;
-    el.back.disabled = !view || !view.canGoBack();
-    el.forward.disabled = !view || !view.canGoForward();
-    const bar = el.progress.firstElementChild;
+    if (el.back) el.back.disabled = !view || !view.canGoBack();
+    if (el.forward) el.forward.disabled = !view || !view.canGoForward();
+    const bar = el.progress?.firstElementChild;
+    if (!bar) return;
     if (tab && tab.loading) {
       bar.style.width = '70%';
     } else {
@@ -67,43 +83,460 @@
     }
   };
 
+  /* ── Главная страница внутри браузера ──────────────────── */
+
+  ui.showHome = (visible) => {
+    if (el.homeWrap) el.homeWrap.hidden = !visible;
+  };
+
+  ui.postRecents = () => {
+    const frame = el.homeFrame;
+    if (!frame || !frame.contentWindow) return;
+    const items = MB.history.slice(0, 6).map((item) => ({ url: item.url, title: item.title }));
+    try {
+      frame.contentWindow.postMessage({ source: 'mb', type: 'recents', items }, '*');
+    } catch {
+      /* iframe ещё не готов */
+    }
+  };
+
   ui.afterSelect = () => {
     const tab = MB.activeTab();
-    const empty = !tab || !tab.url;
-    el.newtab.hidden = !empty;
-    if (empty) {
-      ui.renderRecents();
-      el.newtabInput.focus();
+    const home = !tab || !tab.url;
+    ui.showHome(home);
+    if (home) {
+      if (el.omni) {
+        el.omni.value = '';
+        el.omni.placeholder = MB.HOME_TITLE;
+      }
+      ui.postRecents();
     }
     ui.syncNavButtons();
+    ui.renderTabs();
   };
 
-  /* ── История и закладки на экране ──────────────────────── */
+  /* ── Вкладки-карточки ──────────────────────────────────── */
 
-  ui.renderRecents = () => {
-    if (!el.recents) return;
-    const rows = MB.history.slice(0, 6);
-    el.recents.hidden = rows.length === 0;
-    el.recentsList.innerHTML = '';
-    for (const item of rows) {
-      const button = document.createElement('button');
-      button.className = 'recent';
-      button.type = 'button';
-      button.innerHTML = `<span>${esc(item.title || item.url)}</span><small>${esc(MB.hostOf(item.url))}</small>`;
-      button.addEventListener('click', () => MB.navigate(item.url));
-      el.recentsList.append(button);
+  const floatingMenu = (anchor, items) => {
+    document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
+    const menu = document.createElement('div');
+    menu.className = 'floatMenu';
+    menu.innerHTML = items
+      .map(
+        (item) =>
+          `<button type="button" data-act="${item.act}"${item.danger ? ' class="is-danger"' : ''}>${esc(item.label)}</button>`,
+      )
+      .join('');
+    document.body.append(menu);
+    const box = anchor.getBoundingClientRect();
+    const width = 210;
+    menu.style.left = `${Math.min(Math.max(8, box.right - width), window.innerWidth - width - 8)}px`;
+    menu.style.top = `${Math.max(8, Math.min(box.bottom + 6, window.innerHeight - menu.offsetHeight - 8))}px`;
+    menu.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-act]');
+      if (!button) return;
+      const item = items.find((row) => row.act === button.dataset.act);
+      menu.remove();
+      item?.run?.();
+    });
+    return menu;
+  };
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.floatMenu') && !event.target.closest('[data-tab-more]')) {
+      document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
+    }
+  });
+
+  ui.renderTabCards = () => {
+    if (!el.tabCards) return;
+    el.tabCards.innerHTML = '';
+    for (const tab of MB.tabs.values()) {
+      const card = document.createElement('article');
+      card.className = `tabCard${tab.id === MB.activeId() ? ' is-active' : ''}`;
+      card.tabIndex = 0;
+      card.dataset.tabId = String(tab.id);
+      card.innerHTML = `
+        <div class="tabCard__top">
+          <span class="tabCard__favicon">${faviconMarkup(tab)}</span>
+          <span class="tabCard__host">${esc(tab.url ? MB.hostOf(tab.url) : 'начало')}</span>
+        </div>
+        <div class="tabCard__title">${esc(tab.title || MB.HOME_TITLE)}</div>
+        <div class="tabCard__preview" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button class="tabCard__more" type="button" data-tab-more="${tab.id}" aria-label="Действия с вкладкой">⋯</button>
+        <button class="tabCard__close" type="button" data-tab-close="${tab.id}" aria-label="Закрыть вкладку">✕</button>`;
+
+      card.addEventListener('click', (event) => {
+        if (event.target.closest('[data-tab-more]')) {
+          event.stopPropagation();
+          ui.openTabMenu(tab, event.target.closest('[data-tab-more]'));
+          return;
+        }
+        if (event.target.closest('[data-tab-close]')) {
+          event.stopPropagation();
+          MB.closeTab(tab.id);
+          return;
+        }
+        MB.selectTab(tab.id);
+        ui.closeTabs();
+      });
+      card.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          MB.selectTab(tab.id);
+          ui.closeTabs();
+        }
+      });
+      el.tabCards.append(card);
     }
   };
 
-  ui.syncStar = () => {
-    const tab = MB.activeTab();
-    const on = Boolean(tab && tab.url && MB.isBookmarked(tab.url));
-    el.star.style.color = on ? 'var(--amber)' : '';
-    el.star.title = on ? 'Убрать из закладок (Ctrl+D)' : 'В закладки (Ctrl+D)';
-    el.star.querySelector('path')?.setAttribute('fill', on ? 'currentColor' : 'none');
+  ui.openTabMenu = (tab, anchor) => {
+    floatingMenu(anchor, [
+      { act: 'duplicate', label: 'Дублировать вкладку', run: () => MB.duplicateTab(tab.id) },
+      { act: 'reload', label: 'Обновить', run: () => tab.view?.reload() },
+      {
+        act: 'bookmark',
+        label: tab.url && MB.isBookmarked(tab.url) ? 'Убрать из закладок' : 'Добавить в закладки',
+        run: () => {
+          MB.selectTab(tab.id);
+          MB.toggleBookmark();
+        },
+      },
+      { act: 'copy', label: 'Копировать адрес', run: () => tab.url && navigator.clipboard?.writeText(tab.url).catch(() => {}) },
+      { act: 'others', label: 'Закрыть другие вкладки', run: () => {
+        for (const other of Array.from(MB.tabs.values())) if (other.id !== tab.id) MB.closeTab(other.id);
+      } },
+      { act: 'close', label: 'Закрыть вкладку', danger: true, run: () => MB.closeTab(tab.id) },
+    ]);
   };
 
+  ui.openTabs = () => {
+    if (!el.tabspane) return;
+    el.tabspane.hidden = false;
+    ui.renderTabCards();
+  };
+
+  ui.closeTabs = () => {
+    if (el.tabspane) el.tabspane.hidden = true;
+    document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
+  };
+
+  /* ── Меню из угла ──────────────────────────────────────── */
+
+  let dockOpen = false;
+  let dockTimer = 0;
+
+  ui.dockIsOpen = () => dockOpen;
+
+  ui.openDock = () => {
+    if (!el.dock) return;
+    clearTimeout(dockTimer);
+    el.dock.hidden = false;
+    dockOpen = true;
+    ui.dockView(null);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => el.dock.classList.add('is-open'));
+    });
+    el.menu?.setAttribute('aria-expanded', 'true');
+    ui.syncDockControls();
+  };
+
+  ui.closeDock = () => {
+    if (!el.dock || !dockOpen) return;
+    dockOpen = false;
+    el.dock.classList.remove('is-open');
+    el.dock.classList.remove('is-dragging');
+    el.menu?.setAttribute('aria-expanded', 'false');
+    clearTimeout(dockTimer);
+    dockTimer = setTimeout(() => {
+      if (dockOpen) return;
+      el.dock.hidden = true;
+      el.dockPanel.style.transform = '';
+      el.dockPanel.style.opacity = '';
+      ui.dockView(null);
+    }, 400);
+  };
+
+  ui.toggleDock = () => (dockOpen ? ui.closeDock() : ui.openDock());
+
+  ui.syncDockControls = () => {
+    if (el.dockVersion) el.dockVersion.textContent = '1.1';
+    if (el.dockBookmarksBar) el.dockBookmarksBar.checked = Boolean(MB.settings.showBookmarkBar);
+    el.themeSeg?.querySelectorAll('[data-theme-set]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.themeSet === MB.settings.theme);
+    });
+    MB.updateZoomLabel();
+  };
+
+  /* Жест: тянем меню вниз-вправо — оно закрывается. */
+  const bindDockGesture = () => {
+    if (!el.dockPanel) return;
+    let start = null;
+
+    el.dockPanel.addEventListener('pointerdown', (event) => {
+      if (!dockOpen) return;
+      if (event.target.closest('button, a, input, select, label')) return;
+      start = { x: event.clientX, y: event.clientY, t: Date.now() };
+    });
+
+    el.dockPanel.addEventListener('pointermove', (event) => {
+      if (!start) return;
+      const dx = Math.max(0, event.clientX - start.x);
+      const dy = Math.max(0, event.clientY - start.y);
+      if (dx + dy < 6) return;
+      el.dock.classList.add('is-dragging');
+      const shift = Math.min(160, Math.max(dx, dy));
+      el.dockPanel.style.transform = `translate(${Math.min(60, dx * 0.35)}px, ${shift}px)`;
+      el.dockPanel.style.opacity = String(Math.max(0.4, 1 - shift / 320));
+    });
+
+    const finish = (event) => {
+      if (!start) return;
+      const dx = Math.max(0, event.clientX - start.x);
+      const dy = Math.max(0, event.clientY - start.y);
+      const quick = Date.now() - start.t < 420;
+      start = null;
+      el.dock.classList.remove('is-dragging');
+      if (dy > 90 || (quick && dy > 34) || dx > 140) {
+        ui.closeDock();
+        return;
+      }
+      el.dockPanel.style.transform = '';
+      el.dockPanel.style.opacity = '';
+    };
+
+    el.dockPanel.addEventListener('pointerup', finish);
+    el.dockPanel.addEventListener('pointercancel', finish);
+  };
+
+  /* ── Разделы меню ──────────────────────────────────────── */
+
+  const dockAction = (label, onClick) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    el.dockViewTools.append(button);
+  };
+
+  ui.dockView = (name) => {
+    if (!el.dockPanel) return;
+    if (!name) {
+      el.dockPanel.classList.remove('is-view');
+      el.dockView.hidden = true;
+      el.dockViewTools.innerHTML = '';
+      el.dockViewBody.innerHTML = '';
+      return;
+    }
+    el.dockPanel.classList.add('is-view');
+    el.dockView.hidden = false;
+    el.dockViewTools.innerHTML = '';
+    el.dockViewBody.innerHTML = '';
+    const title = {
+      history: 'История',
+      bookmarks: 'Закладки',
+      downloads: 'Загрузки',
+      settings: 'Настройки',
+      about: 'О браузере',
+      appearance: 'Оформление',
+    }[name];
+    el.dockViewTitle.textContent = title || 'Metrobrowser';
+    if (name === 'history') renderHistory();
+    else if (name === 'bookmarks') renderBookmarks();
+    else if (name === 'downloads') renderDownloads();
+    else if (name === 'settings' || name === 'appearance') renderSettings();
+    else if (name === 'about') renderAbout();
+  };
+
+  const listItem = (item, onOpen, onDelete) => {
+    const row = document.createElement('div');
+    row.className = 'dockItem';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'dockItem__open';
+    open.style.cssText = 'display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left';
+    open.innerHTML = `
+      <span class="dockItem__icon">${esc((item.title || MB.hostOf(item.url)).trim().charAt(0).toUpperCase() || '•')}</span>
+      <span class="dockItem__main"><b>${esc(item.title || item.url)}</b><small>${esc(item.url)}</small></span>`;
+    open.addEventListener('click', onOpen);
+    row.append(open);
+    if (onDelete) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'dockItem__x';
+      remove.title = 'Удалить';
+      remove.textContent = '✕';
+      remove.addEventListener('click', onDelete);
+      row.append(remove);
+    }
+    return row;
+  };
+
+  const renderHistory = () => {
+    dockAction('Очистить', () => {
+      MB.setHistory([]);
+      renderHistory();
+    });
+    if (!MB.history.length) {
+      el.dockViewBody.innerHTML = '<p class="dockEmpty">Пока пусто. Всё, что вы открываете, появится здесь.</p>';
+      return;
+    }
+    for (const item of MB.history.slice(0, 200)) {
+      el.dockViewBody.append(
+        listItem(
+          item,
+          () => {
+            MB.navigate(item.url);
+            ui.closeDock();
+          },
+          () => {
+            MB.setHistory(MB.history.filter((row) => row.url !== item.url));
+            renderHistory();
+          },
+        ),
+      );
+    }
+  };
+
+  const renderBookmarks = () => {
+    if (!MB.bookmarks.length) {
+      el.dockViewBody.innerHTML = '<p class="dockEmpty">Закладок нет. Нажмите звезду в адресной строке или Ctrl+D.</p>';
+      return;
+    }
+    for (const item of MB.bookmarks) {
+      el.dockViewBody.append(
+        listItem(
+          item,
+          () => {
+            MB.navigate(item.url);
+            ui.closeDock();
+          },
+          () => {
+            MB.setBookmarks(MB.bookmarks.filter((row) => row.url !== item.url));
+            renderBookmarks();
+          },
+        ),
+      );
+    }
+  };
+
+  const renderDownloads = () => {
+    dockAction('Открыть папку', () => window.metrobrowser?.openDownloads?.());
+    if (!MB.downloads.length) {
+      el.dockViewBody.innerHTML = '<p class="dockEmpty">Файлы, которые вы скачаете, появятся здесь.</p>';
+      return;
+    }
+    for (const item of MB.downloads.slice(0, 100)) {
+      const state =
+        item.state === 'done'
+          ? 'скачано'
+          : item.state === 'progress'
+            ? `${Math.round((item.percent || 0) * 100)}%`
+            : 'ошибка';
+      const row = document.createElement('div');
+      row.className = 'dockItem';
+      row.innerHTML = `<span class="dockItem__icon">↓</span>
+        <span class="dockItem__main"><b>${esc(item.name || item.url)}</b><small>${esc(item.path || item.url)} · ${state}</small></span>`;
+      el.dockViewBody.append(row);
+    }
+  };
+
+  ui.refreshDownloads = () => {
+    if (dockOpen && el.dockPanel.classList.contains('is-view') && el.dockViewTitle.textContent === 'Загрузки') {
+      renderDownloads();
+    }
+  };
+
+  const renderSettings = () => {
+    el.dockViewBody.innerHTML = `
+      <div class="field">
+        <label for="engineSelect">Поисковая система</label>
+        <select id="engineSelect">
+          ${Object.entries(MB.ENGINES)
+            .map(
+              ([key, value]) =>
+                `<option value="${key}"${key === MB.settings.engine ? ' selected' : ''}>${esc(value.name)}</option>`,
+            )
+            .join('')}
+        </select>
+        <span class="field__hint">MetroSearch — поисковик проекта Metrobrowser по умолчанию.</span>
+      </div>
+      <div class="aboutRows">
+        <label class="aboutRow" style="cursor:pointer">
+          <span>Панель закладок</span>
+          <span class="switch"><input type="checkbox" id="setBookmarkBar"${MB.settings.showBookmarkBar ? ' checked' : ''}><i></i></span>
+        </label>
+        <label class="aboutRow" style="cursor:pointer">
+          <span>Сохранять вкладки между запусками</span>
+          <span class="switch"><input type="checkbox" id="setSession"${MB.settings.saveSession ? ' checked' : ''}><i></i></span>
+        </label>
+      </div>
+      <div class="field">
+        <span class="field__hint">История: ${MB.history.length} записей · закладки: ${MB.bookmarks.length} · загрузки: ${MB.downloads.length}</span>
+      </div>
+      <button class="dangerBtn" type="button" id="wipeData">Удалить историю и закладки</button>`;
+
+    el.dockViewBody.querySelector('#engineSelect').addEventListener('change', (event) => {
+      MB.settings.engine = event.target.value;
+      MB.store.set('settings', MB.settings);
+      if (el.engineLabel) el.engineLabel.textContent = MB.engine().name;
+      MB.toast(`Поиск: ${MB.engine().name}`);
+    });
+    el.dockViewBody.querySelector('#setBookmarkBar').addEventListener('change', (event) => {
+      MB.settings.showBookmarkBar = event.target.checked;
+      MB.store.set('settings', MB.settings);
+      ui.renderBookmarksBar();
+      ui.syncDockControls();
+    });
+    el.dockViewBody.querySelector('#setSession').addEventListener('change', (event) => {
+      MB.settings.saveSession = event.target.checked;
+      MB.store.set('settings', MB.settings);
+      MB.saveSession();
+    });
+    el.dockViewBody.querySelector('#wipeData').addEventListener('click', () => {
+      MB.setHistory([]);
+      MB.setBookmarks([]);
+      renderSettings();
+      MB.toast('История и закладки удалены');
+    });
+  };
+
+  const renderAbout = () => {
+    const versions = window.metrobrowser?.versions || {};
+    el.dockViewBody.innerHTML = `
+      <div class="aboutHero">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#111318"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
+        <b>Metrobrowser 1.1</b>
+        <span>Браузер проекта Metro · открытый код</span>
+      </div>
+      <div class="aboutRows">
+        <div class="aboutRow"><span>Поиск по умолчанию</span><b>MetroSearch</b></div>
+        <div class="aboutRow"><span>Платформа</span><b>${esc(navigator.platform || 'Windows')}</b></div>
+        <div class="aboutRow"><span>Electron</span><b>${esc(versions.electron || '—')}</b></div>
+        <div class="aboutRow"><span>Chromium</span><b>${esc(versions.chrome || '—')}</b></div>
+        <div class="aboutRow"><span>Главная страница</span><b>встроена, работает офлайн</b></div>
+      </div>
+      <p class="field__hint" style="padding:0 4px">
+        Вкладки-карточки, меню из угла, закреплённые страницы и обои — новое в 1.1.
+        Оболочка: Electron. Движок: Chromium. Данные не покидают устройство.
+      </p>
+      <div class="aboutLinks">
+        <button type="button" data-open="https://1metroharta.github.io/metrobrowser/">Сайт проекта</button>
+        <button type="button" data-open="https://1metroharta.github.io/metrosearch/">MetroSearch</button>
+        <button type="button" data-open="https://github.com/1metroharta/metrobrowser">Исходный код</button>
+      </div>`;
+    el.dockViewBody.querySelectorAll('[data-open]').forEach((button) => {
+      button.addEventListener('click', () => {
+        MB.createTab(button.dataset.open);
+        ui.closeDock();
+      });
+    });
+  };
+
+  /* ── Закладки под адресной строкой ─────────────────────── */
+
   ui.renderBookmarksBar = () => {
+    if (!el.bookmarksBar) return;
     el.bookmarksBar.hidden = !MB.settings.showBookmarkBar || MB.bookmarks.length === 0;
     el.bookmarksBar.innerHTML = '';
     for (const item of MB.bookmarks.slice(0, 24)) {
@@ -120,207 +553,18 @@
     }
   };
 
-  /* ── Шторка со списками ────────────────────────────────── */
-
-  const openSheet = (kind) => {
-    closePanel();
-    el.sheet.hidden = false;
-    el.sheetTools.innerHTML = '';
-    if (kind === 'history') renderHistorySheet();
-    else if (kind === 'bookmarks') renderBookmarksSheet();
-    else if (kind === 'downloads') renderDownloadsSheet();
-    else if (kind === 'settings') renderSettingsSheet();
-    else renderAboutSheet();
-  };
-
-  const closeSheet = () => {
-    el.sheet.hidden = true;
-    el.sheetBody.innerHTML = '';
-  };
-
-  const sheetAction = (label, onClick) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.addEventListener('click', onClick);
-    el.sheetTools.append(button);
-  };
-
-  const listRow = (item, onOpen, onDelete) => {
-    const row = document.createElement('div');
-    row.className = 'row';
-    const open = document.createElement('button');
-    open.className = 'row__open';
-    open.type = 'button';
-    open.innerHTML = `<b>${esc(item.title || item.url)}</b><small>${esc(item.url)}</small>`;
-    open.addEventListener('click', onOpen);
-    const del = document.createElement('button');
-    del.className = 'row__del';
-    del.type = 'button';
-    del.title = 'Удалить';
-    del.textContent = '✕';
-    del.addEventListener('click', onDelete);
-    row.append(open, del);
-    return row;
-  };
-
-  const renderHistorySheet = () => {
-    el.sheetTitle.textContent = 'История';
-    sheetAction('Очистить', () => {
-      MB.setHistory([]);
-      renderHistorySheet();
-    });
-    if (!MB.history.length) {
-      el.sheetBody.innerHTML = '<p class="empty">Пока пусто. Всё, что вы открываете, появится здесь.</p>';
-      return;
-    }
-    el.sheetBody.innerHTML = '';
-    for (const item of MB.history.slice(0, 200)) {
-      el.sheetBody.append(
-        listRow(
-          item,
-          () => MB.navigate(item.url),
-          () => {
-            MB.setHistory(MB.history.filter((row) => row.url !== item.url));
-            renderHistorySheet();
-          },
-        ),
-      );
-    }
-  };
-
-  const renderBookmarksSheet = () => {
-    el.sheetTitle.textContent = 'Закладки';
-    if (!MB.bookmarks.length) {
-      el.sheetBody.innerHTML = '<p class="empty">Закладок нет. Нажмите звезду в адресной строке или Ctrl+D.</p>';
-      return;
-    }
-    el.sheetBody.innerHTML = '';
-    for (const item of MB.bookmarks) {
-      el.sheetBody.append(
-        listRow(
-          item,
-          () => MB.navigate(item.url),
-          () => {
-            MB.setBookmarks(MB.bookmarks.filter((row) => row.url !== item.url));
-            renderBookmarksSheet();
-          },
-        ),
-      );
-    }
-  };
-
-  const renderDownloadsSheet = () => {
-    el.sheetTitle.textContent = 'Загрузки';
-    sheetAction('Открыть папку', () => window.metrobrowser?.openDownloads?.());
-    if (!MB.downloads.length) {
-      el.sheetBody.innerHTML = '<p class="empty">Файлы, которые вы скачаете, появятся здесь.</p>';
-      return;
-    }
-    el.sheetBody.innerHTML = '';
-    for (const item of MB.downloads.slice(0, 100)) {
-      const state =
-        item.state === 'done' ? 'скачано' : item.state === 'progress' ? `${Math.round((item.percent || 0) * 100)}%` : 'ошибка';
-      const row = document.createElement('div');
-      row.className = 'row';
-      row.innerHTML = `<div class="row__main"><b>${esc(item.name || item.url)}</b><small>${esc(item.path || item.url)} · ${state}</small></div>`;
-      el.sheetBody.append(row);
-    }
-  };
-
-  ui.refreshDownloads = () => {
-    if (!el.sheet.hidden && el.sheetTitle.textContent === 'Загрузки') renderDownloadsSheet();
-  };
-
-  const renderSettingsSheet = () => {
-    el.sheetTitle.textContent = 'Настройки';
-    el.sheetBody.innerHTML = `
-      <div class="settingsGroup">
-        <h3>Поиск</h3>
-        <div class="field">
-          <label for="engineSelect">Поисковая система</label>
-          <select id="engineSelect">
-            ${Object.entries(MB.ENGINES)
-              .map(
-                ([key, value]) =>
-                  `<option value="${key}"${key === MB.settings.engine ? ' selected' : ''}>${esc(value.name)}</option>`,
-              )
-              .join('')}
-          </select>
-          <span class="field__hint">MetroSearch — поисковик проекта Metrobrowser по умолчанию.</span>
-        </div>
-      </div>
-      <div class="settingsGroup">
-        <h3>Внешний вид</h3>
-        <label class="toggle"><span>Показывать панель закладок</span><input type="checkbox" id="setBookmarks"${MB.settings.showBookmarkBar ? ' checked' : ''}></label>
-        <label class="toggle"><span>Сохранять открытые вкладки между запусками</span><input type="checkbox" id="setSession"${MB.settings.saveSession ? ' checked' : ''}></label>
-      </div>
-      <div class="settingsGroup">
-        <h3>Данные</h3>
-        <div class="field">
-          <span class="field__hint">История: ${MB.history.length} записей · закладки: ${MB.bookmarks.length}</span>
-        </div>
-        <label class="toggle"><span>Удалить историю и закладки</span><button type="button" id="wipeData" style="padding:5px 10px;border:1px solid var(--line);border-radius:8px">Удалить</button></label>
-      </div>`;
-
-    document.getElementById('engineSelect').addEventListener('change', (event) => {
-      MB.settings.engine = event.target.value;
-      MB.store.set('settings', MB.settings);
-      if (el.engineLabel) el.engineLabel.textContent = MB.engine().name;
-      MB.toast(`Поиск: ${MB.engine().name}`);
-    });
-    document.getElementById('setBookmarks').addEventListener('change', (event) => {
-      MB.settings.showBookmarkBar = event.target.checked;
-      MB.store.set('settings', MB.settings);
-      ui.renderBookmarksBar();
-    });
-    document.getElementById('setSession').addEventListener('change', (event) => {
-      MB.settings.saveSession = event.target.checked;
-      MB.store.set('settings', MB.settings);
-      MB.saveSession();
-    });
-    document.getElementById('wipeData').addEventListener('click', () => {
-      MB.setHistory([]);
-      MB.setBookmarks([]);
-      renderSettingsSheet();
-      MB.toast('История и закладки удалены');
-    });
-  };
-
-  const renderAboutSheet = () => {
-    el.sheetTitle.textContent = 'О Metrobrowser';
-    el.sheetBody.innerHTML = `
-      <div class="settingsGroup">
-        <div class="field">
-          <b style="font-size:15px">Metrobrowser 1.0</b>
-          <span class="field__hint">Браузер проекта Metro. Вкладки, закладки, история, загрузки,
-          поиск по странице, масштаб и тема. Основная поисковая система — MetroSearch.</span>
-        </div>
-        <div class="field">
-          <span class="field__hint">Платформа: ${esc(navigator.platform || 'unknown')} · Electron ${esc(
-            window.metrobrowser?.versions?.electron || '—',
-          )} · Chromium ${esc(window.metrobrowser?.versions?.chrome || '—')}</span>
-        </div>
-      </div>
-      <p class="empty">MetroSearch · MetroChat · сайт проекта на GitHub Pages</p>`;
-  };
-
-  /* ── Меню ──────────────────────────────────────────────── */
-
-  const togglePanel = (force) => {
-    const open = force !== undefined ? force : el.panel.hidden;
-    el.panel.hidden = !open;
-    el.menu.setAttribute('aria-expanded', String(open));
-  };
-
-  const closePanel = () => {
-    el.panel.hidden = true;
-    el.menu.setAttribute('aria-expanded', 'false');
+  ui.syncStar = () => {
+    const tab = MB.activeTab();
+    const on = Boolean(tab && tab.url && MB.isBookmarked(tab.url));
+    el.star.style.color = on ? 'var(--amber)' : '';
+    el.star.title = on ? 'Убрать из закладок (Ctrl+D)' : 'В закладки (Ctrl+D)';
+    el.star.querySelector('path')?.setAttribute('fill', on ? 'currentColor' : 'none');
   };
 
   /* ── Поиск по странице ─────────────────────────────────── */
 
   const toggleFind = (force) => {
+    if (!el.findbar) return;
     const open = force !== undefined ? force : el.findbar.hidden;
     el.findbar.hidden = !open;
     if (open) {
@@ -345,28 +589,61 @@
     tab.findMatch = text;
   };
 
-  /* ── События интерфейса ────────────────────────────────── */
+  /* ── События ───────────────────────────────────────────── */
 
   function bindUi() {
-    el.newTab.addEventListener('click', () => MB.createTab('', { activate: true }));
+    el.newTab?.addEventListener('click', () => MB.createTab('', { activate: true }));
+    el.tabsNew?.addEventListener('click', () => {
+      MB.createTab('', { activate: true });
+      ui.closeTabs();
+    });
+    el.tabsOverview?.addEventListener('click', ui.openTabs);
+    el.mobileTab?.addEventListener('click', () => {
+      if (mobileDrag.moved) return;
+      ui.openTabs();
+    });
 
-    el.back.addEventListener('click', () => MB.activeTab()?.view?.goBack());
-    el.forward.addEventListener('click', () => MB.activeTab()?.view?.goForward());
-    el.reload.addEventListener('click', () => {
+    el.back?.addEventListener('click', () => MB.activeTab()?.view?.goBack());
+    el.forward?.addEventListener('click', () => MB.activeTab()?.view?.goForward());
+    el.reload?.addEventListener('click', () => {
       const tab = MB.activeTab();
       if (!tab?.view) return;
       if (tab.loading) tab.view.stop();
       else tab.view.reload();
     });
-    el.home.addEventListener('click', () => MB.goHome());
-    el.star.addEventListener('click', () => MB.toggleBookmark());
+    el.home?.addEventListener('click', () => MB.openHome());
+    el.star?.addEventListener('click', () => MB.toggleBookmark());
 
-    el.menu.addEventListener('click', (event) => {
+    el.menu?.addEventListener('click', (event) => {
       event.stopPropagation();
-      togglePanel();
+      ui.toggleDock();
     });
 
-    el.panel.addEventListener('click', (event) => {
+    el.dock?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-dock]')) {
+        ui.closeDock();
+        return;
+      }
+      const tile = event.target.closest('[data-dock]');
+      if (tile) {
+        const action = tile.dataset.dock;
+        if (action === 'newtab') {
+          MB.createTab('', { activate: true });
+          ui.closeDock();
+        } else if (action === 'duplicate') {
+          MB.duplicateTab();
+          ui.closeDock();
+        } else if (action === 'find') {
+          ui.closeDock();
+          setTimeout(() => toggleFind(true), 220);
+        } else if (action === 'metrosearch') {
+          MB.navigate(MB.ENGINES.metrosearch.home);
+          ui.closeDock();
+        } else if (action === 'history' || action === 'bookmarks' || action === 'downloads' || action === 'settings' || action === 'about') {
+          ui.dockView(action);
+        }
+        return;
+      }
       const zoomBtn = event.target.closest('[data-zoom]');
       if (zoomBtn) {
         MB.changeZoom(Number(zoomBtn.dataset.zoom));
@@ -377,19 +654,23 @@
         MB.settings.theme = themeBtn.dataset.themeSet;
         MB.store.set('settings', MB.settings);
         MB.applyTheme();
-        return;
+        ui.syncDockControls();
       }
-      const action = event.target.closest('[data-action]')?.dataset.action;
-      if (!action) return;
-      closePanel();
-      if (action === 'newtab') MB.createTab('', { activate: true });
-      else if (action === 'metrosearch') MB.navigate(MB.ENGINES.metrosearch.home);
-      else if (action === 'find') toggleFind(true);
-      else openSheet(action);
+    });
+
+    el.dockBack?.addEventListener('click', () => ui.dockView(null));
+
+    el.dockBookmarksBar?.addEventListener('change', (event) => {
+      MB.settings.showBookmarkBar = event.target.checked;
+      MB.store.set('settings', MB.settings);
+      ui.renderBookmarksBar();
+    });
+
+    el.tabspane?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-tabs]')) ui.closeTabs();
     });
 
     document.addEventListener('click', (event) => {
-      if (!el.panel.hidden && !event.target.closest('#panel') && !event.target.closest('#menuBtn')) closePanel();
       if (!el.suggest.hidden && !event.target.closest('.omni')) MB.closeSuggest();
     });
 
@@ -424,26 +705,8 @@
       if (item) MB.pickSuggest(Number(item.dataset.index));
     });
 
-    el.newtabForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const value = el.newtabInput.value.trim();
-      if (value) MB.navigate(value);
-    });
-
-    el.shortcuts.innerHTML = MB.SHORTCUTS.map(
-      (item) => `<a class="shortcut" href="${esc(item.url)}" data-url="${esc(item.url)}" data-tone="${item.tone}">
-        <b>${esc(item.letter)}</b><span>${esc(item.title)}</span></a>`,
-    ).join('');
-
-    el.shortcuts.addEventListener('click', (event) => {
-      const link = event.target.closest('[data-url]');
-      if (!link) return;
-      event.preventDefault();
-      MB.navigate(link.dataset.url);
-    });
-
-    el.findInput.addEventListener('input', () => findInPage(false));
-    el.findInput.addEventListener('keydown', (event) => {
+    el.findInput?.addEventListener('input', () => findInPage(false));
+    el.findInput?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
         findInPage(event.shiftKey);
@@ -451,17 +714,24 @@
         toggleFind(false);
       }
     });
-    el.findPrev.addEventListener('click', () => findInPage(true));
-    el.findNext.addEventListener('click', () => findInPage(false));
-    el.findClose.addEventListener('click', () => toggleFind(false));
-
-    el.sheet.addEventListener('click', (event) => {
-      if (event.target.closest('[data-close-sheet]')) closeSheet();
-    });
+    el.findPrev?.addEventListener('click', () => findInPage(true));
+    el.findNext?.addEventListener('click', () => findInPage(false));
+    el.findClose?.addEventListener('click', () => toggleFind(false));
 
     window.addEventListener('mb:open-tab', (event) => {
       if (event.detail) MB.createTab(String(event.detail));
     });
+
+    /* Главная страница присылает переходы и просит «недавние». */
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data || data.source !== 'mbhome') return;
+      if (data.type === 'ready') ui.postRecents();
+      else if (data.type === 'navigate' && data.url) MB.navigate(String(data.url));
+      else if (data.type === 'open' && data.url) MB.createTab(String(data.url));
+    });
+
+    el.homeFrame?.addEventListener('load', () => ui.postRecents());
 
     window.addEventListener('keydown', (event) => {
       const mod = event.ctrlKey || event.metaKey;
@@ -471,6 +741,11 @@
         event.preventDefault();
         const tab = MB.activeTab();
         if (tab?.view) tab.view.reload();
+        return;
+      }
+      if (mod && event.shiftKey && key === 't') {
+        event.preventDefault();
+        ui.openTabs();
         return;
       }
       if (mod && key === 't') {
@@ -502,17 +777,20 @@
       }
       if (mod && key === 'h') {
         event.preventDefault();
-        openSheet('history');
+        ui.openDock();
+        ui.dockView('history');
         return;
       }
       if (mod && key === 'b') {
         event.preventDefault();
-        openSheet('bookmarks');
+        ui.openDock();
+        ui.dockView('bookmarks');
         return;
       }
       if (mod && key === 'j') {
         event.preventDefault();
-        openSheet('downloads');
+        ui.openDock();
+        ui.dockView('downloads');
         return;
       }
       if (mod && (key === '+' || key === '=')) {
@@ -541,31 +819,72 @@
         return;
       }
       if (event.key === 'Escape') {
-        if (!el.panel.hidden) closePanel();
-        else if (!el.sheet.hidden) closeSheet();
-        else if (!el.findbar.hidden) toggleFind(false);
-        else if (!el.suggest.hidden) MB.closeSuggest();
+        if (dockOpen) ui.closeDock();
+        else if (el.tabspane && !el.tabspane.hidden) ui.closeTabs();
+        else if (el.findbar && !el.findbar.hidden) toggleFind(false);
+        else if (el.suggest && !el.suggest.hidden) MB.closeSuggest();
       }
     });
   }
+
+  /* ── Свайп по мобильной иконке вкладки ─────────────────── */
+
+  const mobileDrag = { startY: 0, moved: false, active: false };
+
+  const bindMobileTab = () => {
+    if (!el.mobileTab) return;
+    el.mobileTab.addEventListener('pointerdown', (event) => {
+      mobileDrag.active = true;
+      mobileDrag.moved = false;
+      mobileDrag.startY = event.clientY;
+      el.mobileTab.setPointerCapture?.(event.pointerId);
+    });
+    el.mobileTab.addEventListener('pointermove', (event) => {
+      if (!mobileDrag.active) return;
+      const dy = event.clientY - mobileDrag.startY;
+      if (Math.abs(dy) > 4) mobileDrag.moved = true;
+      if (dy > 0) {
+        el.mobileTab.style.transform = `translateY(${Math.min(dy, 70)}px) scale(${Math.max(0.9, 1 - dy / 400)})`;
+        el.mobileTab.style.opacity = String(Math.max(0.3, 1 - dy / 160));
+      }
+    });
+    const finish = (event) => {
+      if (!mobileDrag.active) return;
+      mobileDrag.active = false;
+      const dy = event.clientY - mobileDrag.startY;
+      el.mobileTab.style.transform = '';
+      el.mobileTab.style.opacity = '';
+      if (dy > 34) {
+        const id = MB.activeId();
+        if (id) {
+          MB.closeTab(id);
+          MB.toast('Вкладка закрыта');
+        }
+      }
+      setTimeout(() => {
+        mobileDrag.moved = false;
+      }, 40);
+    };
+    el.mobileTab.addEventListener('pointerup', finish);
+    el.mobileTab.addEventListener('pointercancel', finish);
+  };
 
   /* ── Запуск ────────────────────────────────────────────── */
 
   MB.applyTheme();
   bindUi();
+  bindDockGesture();
+  bindMobileTab();
   MB.bindDownloads();
   ui.renderBookmarksBar();
-  ui.renderRecents();
+  ui.syncDockControls();
   if (el.engineLabel) el.engineLabel.textContent = MB.engine().name;
-  if (el.runtimeNote) el.runtimeNote.hidden = MB.IS_APP;
 
   if (!MB.restoreSession()) MB.createTab('', { activate: true });
+  else ui.afterSelect();
 
   const params = new URLSearchParams(location.search);
   if (params.get('q')) MB.navigate(params.get('q'));
 
   window.metrobrowser?.ready?.();
-
-  /* Служебное: сброс таймера уведомлений при выгрузке. */
-  window.addEventListener('pagehide', () => clearTimeout(toastTimer));
 })();
