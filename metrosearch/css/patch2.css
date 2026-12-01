@@ -1,0 +1,572 @@
+/* MetroSearch 3.1 — оформление на весь экран, анимации, пасхалки */
+
+/* --- Панель оформления на весь экран --- */
+#wallPanel {
+  place-items: stretch;
+  padding: 0;
+  background: color-mix(in srgb, var(--paper) 78%, transparent);
+  backdrop-filter: blur(18px);
+}
+
+#wallPanel .sheet__card {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 26px clamp(15px, 4vw, 48px) 60px;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: panelIn 0.34s var(--ease) both;
+}
+
+#wallPanel .sheet__x {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+#wallPanel .sheet__title {
+  font-size: clamp(1.3rem, 3vw, 1.8rem);
+  letter-spacing: -0.02em;
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.panelHead small {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.panelGrid {
+  display: grid;
+  gap: 18px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.secTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* --- Сетка обоев-фотографий --- */
+.wallGrid--photo {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.wallPic {
+  position: relative;
+  aspect-ratio: 9 / 13;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s var(--ease), border-color 0.2s ease;
+}
+
+.wallPic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s var(--ease);
+}
+
+.wallPic span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 7px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.62));
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 620;
+  text-align: left;
+}
+
+.wallPic:hover {
+  transform: translateY(-3px);
+}
+
+.wallPic:hover img {
+  transform: scale(1.06);
+}
+
+.wallPic.is-on {
+  border-color: var(--accent);
+}
+
+.wallPic.is-on::after {
+  content: "✓";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.wallPic--add {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  border: 1.5px dashed var(--line-2);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.wallPic--add svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* --- Тумблеры --- */
+.panelToggles {
+  display: grid;
+  gap: 8px;
+  max-width: 620px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  text-align: left;
+  font-size: 0.9rem;
+  transition: border-color 0.18s ease;
+}
+
+.toggle:hover {
+  border-color: var(--line-2);
+}
+
+.toggle__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.toggle__text b {
+  display: block;
+  font-weight: 620;
+}
+
+.toggle__text small {
+  color: var(--faint);
+  font-size: 0.77rem;
+}
+
+.toggle__track {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 25px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  transition: background-color 0.22s ease;
+}
+
+.toggle__track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.24s var(--ease);
+}
+
+.toggle.is-on .toggle__track {
+  background: var(--accent);
+}
+
+.toggle.is-on .toggle__track::after {
+  transform: translateX(19px);
+}
+
+/* --- Анимации --- */
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.995);
+  }
+}
+
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes sheen {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes kenburns {
+  from {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.12) translate3d(-1.5%, -1.5%, 0);
+  }
+}
+
+.station {
+  animation: floatIn 0.5s var(--ease) both;
+}
+
+.station:nth-child(2) { animation-delay: 60ms; }
+.station:nth-child(3) { animation-delay: 120ms; }
+.station:nth-child(4) { animation-delay: 180ms; }
+.station:nth-child(5) { animation-delay: 240ms; }
+.station:nth-child(6) { animation-delay: 300ms; }
+.station:nth-child(7) { animation-delay: 360ms; }
+.station:nth-child(8) { animation-delay: 420ms; }
+
+.btn,
+.iconBtn,
+.newsItem,
+.toggle {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::after,
+.iconBtn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 9%, transparent), transparent);
+  opacity: 0;
+}
+
+.btn:hover::after,
+.iconBtn:hover::after {
+  opacity: 1;
+  animation: sheen 0.7s var(--ease);
+}
+
+body.has-photo-wall .bg {
+  background-size: cover;
+  background-position: center;
+  animation: kenburns 34s ease-in-out infinite alternate;
+}
+
+/* --- Результаты поиска читаются на фото-обоях --- */
+body.has-photo-wall .item {
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--line-2) 70%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+body.has-photo-wall .item::after {
+  display: none;
+}
+
+/* --- Погода в линии маршрута --- */
+.wx {
+  flex-wrap: wrap;
+}
+
+.wx__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wx__wind {
+  margin-left: auto;
+  text-align: right;
+  color: var(--faint);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+  .wx {
+    gap: 10px;
+  }
+
+  .wx__wind {
+    display: flex;
+    gap: 14px;
+    width: 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+}
+
+/* --- Пасхалки --- */
+body.is-flipped {
+  transform: rotate(180deg);
+  transition: transform 0.7s var(--ease);
+}
+
+html.egg-67 .search__input {
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+}
+
+html.egg-1998 {
+  --radius: 0px;
+  --font: "Times New Roman", Georgia, serif;
+  --accent: #000080;
+  --accent-2: #800080;
+  --on-accent: #ffff00;
+}
+
+html.egg-1998 body {
+  background: #008080;
+  color: #ffff00;
+}
+
+html.egg-1998 .bg {
+  background: repeating-linear-gradient(45deg, #008080 0 14px, #007070 14px 28px);
+  animation: none;
+}
+
+html.egg-1998 .bg::after {
+  background: none;
+}
+
+html.egg-1998 .brand__text,
+html.egg-1998 .hero__tagline,
+html.egg-1998 .sheet__title,
+html.egg-1998 .tab,
+html.egg-1998 .item__title a {
+  color: #ffff00;
+  text-shadow: 2px 2px 0 #000080;
+}
+
+html.egg-1998 .search,
+html.egg-1998 .card,
+html.egg-1998 .dCard,
+html.egg-1998 .tabs,
+html.egg-1998 .suggest,
+html.egg-1998 .item {
+  border: 2px outset #c0c0c0;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000080;
+  box-shadow: none;
+}
+
+html.egg-1998 .tab.is-active {
+  background: #000080;
+  color: #ffff00;
+}
+
+html.egg-1998 .search__go,
+html.egg-1998 .btn--primary {
+  border: 2px outset #c0c0c0;
+  background: #c0c0c0;
+  color: #000080;
+  font-weight: 700;
+}
+
+html.egg-1998 .suggest__item button:hover {
+  background: #000080;
+  color: #ffff00;
+}
+
+/* --- Новые станции линии маршрута --- */
+.rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  gap: 8px;
+}
+
+.rate {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--card));
+  text-align: center;
+}
+
+.rate b {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rate small {
+  color: var(--faint);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.histRow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+}
+
+.histRow:first-of-type {
+  border-top: 0;
+}
+
+.histRow__year {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.histRow p {
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.quote {
+  font-size: 1.02rem;
+  line-height: 1.45;
+  font-weight: 560;
+}
+
+.quote small {
+  display: block;
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.factText {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.dash__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.dash__quick a {
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.16s var(--ease), border-color 0.16s ease;
+}
+
+.dash__quick a:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  #wallPanel .sheet__card {
+    padding: 22px 14px 70px;
+  }
+
+  .wallGrid--photo {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+}
+
+/* --- Пространственный 3D-эффект: обои следуют за наклоном --- */
+/* Сглаживание движения делает JS (js/themes.js): здесь только само смещение,
+   без CSS-перехода на transform — иначе два сглаживания складываются в рывки. */
+body.has-3d .bg {
+  animation: none !important;
+  transform-origin: 50% 45%;
+  transform: perspective(1200px)
+    rotateX(calc(var(--tilt-y, 0) * -1.8deg))
+    rotateY(calc(var(--tilt-x, 0) * 2.4deg))
+    translate3d(calc(var(--tilt-x, 0) * -12px), calc(var(--tilt-y, 0) * -8px), 0)
+    scale(1.09);
+  transition: background 0.45s ease, filter 0.4s ease;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+body.has-3d .bg__grid {
+  animation: none;
+  transform: translate3d(calc(var(--tilt-x, 0) * 8px), calc(var(--tilt-y, 0) * 6px), 0);
+  will-change: transform;
+}
+
+body.has-3d .bg__glow {
+  animation: none;
+  transform: translateX(-50%) translate3d(calc(var(--tilt-x, 0) * 20px), calc(var(--tilt-y, 0) * 12px), 0);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.has-3d .bg,
+  body.has-3d .bg__grid,
+  body.has-3d .bg__glow {
+    transform: none;
+  }
+}

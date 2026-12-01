@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MetroSearch — поиск по маршрутам интернета</title>
+<meta name="description" content="MetroSearch — быстрый поиск: веб, фото, видео, новости, карты и ответ Metro AI.">
+<meta name="theme-color" content="#f6f4ee">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./favicon.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="search" type="application/opensearchdescription+xml" title="MetroSearch" href="./opensearch.xml">
+<link rel="preconnect" href="https://r.jina.ai" crossorigin>
+<link rel="preconnect" href="https://ru.wikipedia.org" crossorigin>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="stylesheet" href="./css/base.css">
+<link rel="stylesheet" href="./css/themes.css">
+<link rel="stylesheet" href="./css/chrome.css">
+<link rel="stylesheet" href="./css/results.css">
+<link rel="stylesheet" href="./css/ai.css">
+<link rel="stylesheet" href="./css/video.css">
+<link rel="stylesheet" href="./css/media.css">
+<link rel="stylesheet" href="./css/dash.css">
+<link rel="stylesheet" href="./css/ui.css">
+</head>
+<body data-view="home">
+<div class="bg" aria-hidden="true"><div class="bg__grid"></div><div class="bg__glow"></div></div>
+<div class="bar" id="progress" aria-hidden="true"><span></span></div>
+
+<div class="topLeft">
+  <button class="iconBtn" id="wallBtn" type="button" aria-label="Обои и тема">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.6a2.1 2.1 0 0 0 0-4.2h-.9a2.1 2.1 0 0 1 0-4.2h3.1A5.2 5.2 0 0 0 21 7.4C21 4.9 16.9 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8.4" cy="9.2" r="1.25" fill="currentColor"/><circle cx="13.2" cy="7.4" r="1.25" fill="currentColor"/><circle cx="7" cy="14" r="1.25" fill="currentColor"/></svg>
+  </button>
+</div>
+
+<header class="hero" id="hero">
+  <a class="brand" href="./" data-home>
+    <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="0.5" width="47" height="47" rx="13" fill="#111318"/>
+      <path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="10" cy="31" r="3.4" fill="#d8321f"/>
+      <circle cx="36" cy="17" r="3.4" fill="#e8a013"/>
+      <circle class="brand__pulse" cx="19" cy="17" r="2.6" fill="#f6f4ee"/>
+    </svg>
+    <span class="brand__text">Metro<span class="brand__accent">Search</span></span>
+  </a>
+  <form class="search" id="searchForm" role="search" autocomplete="off">
+    <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.8 15.8 21 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    <label class="sr-only" for="q">Поисковый запрос</label>
+    <input class="search__input" id="q" name="q" type="search" placeholder="Куда едем? Введите запрос" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button class="search__clear" type="button" id="clearBtn" aria-label="Очистить" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="search__go" type="submit" aria-label="Найти"><span>Найти</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <ul class="suggest" id="suggest" hidden></ul>
+  </form>
+  <p class="hero__tagline" id="tagline">Поиск, который довезёт до нужной станции</p>
+  <button class="dashHint" id="dashHint" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Линия маршрута: погода, новости, матчи
+  </button>
+</header>
+
+<nav class="tabs" id="tabs" aria-label="Разделы поиска" hidden>
+  <div class="tabs__inner">
+    <div class="tabs__list">
+      <a class="tab" href="?tab=web" data-tab="web">Веб</a>
+      <a class="tab" href="?tab=images" data-tab="images">Фото</a>
+      <a class="tab" href="?tab=video" data-tab="video">Видео</a>
+      <a class="tab" href="?tab=news" data-tab="news">Новости</a>
+      <a class="tab" href="?tab=maps" data-tab="maps">Карты</a>
+    </div>
+    <button class="tabs__share" id="shareBtn" type="button" aria-label="Поделиться в MetroChat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 3.3 2.9 10.6c-.9.4-.9 1.6.1 1.9l6 2 2 6.2c.3 1 1.5 1 1.9.1l2.6-5.4 5.6-11.2c.3-.7-.4-1.3-1.1-1z" fill="currentColor"/></svg>
+      <span>MetroChat</span>
+    </button>
+  </div>
+</nav>
+
+<main id="view" class="view" aria-live="polite"></main>
+
+<footer class="foot" id="foot" hidden>
+  <span>MetroSearch</span><span class="dot">•</span><span id="footMeta">поиск по открытому интернету</span><span class="dot">•</span>
+  <a href="https://1metroharta.github.io/metrochat/" target="_blank" rel="noopener">MetroChat</a><span class="dot">•</span>
+  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">карты © OpenStreetMap</a>
+</footer>
+
+<div class="dash" id="dash" hidden>
+  <div class="dash__top">
+    <span class="dash__grab" aria-hidden="true"></span>
+    <span class="dash__title">Линия маршрута</span>
+    <span class="dash__sub" id="dashSub">сейчас</span>
+    <button class="dash__close" id="dashClose" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="dash__scroll" id="dashScroll"></div>
+</div>
+
+<div class="sheet" id="wallPanel" hidden></div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet__backdrop" data-close-sheet></div>
+  <div class="sheet__card" role="dialog" aria-modal="true">
+    <button class="sheet__x" type="button" data-close-sheet aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <h2 class="sheet__title">Поделиться маршрутом</h2>
+    <p class="sheet__sub" id="sheetQuery"></p>
+    <div class="sheet__field"><input id="sheetLink" type="text" readonly aria-label="Ссылка"><button class="sheet__copy" type="button" data-copy-link>Копировать</button></div>
+    <a class="sheet__action sheet__action--chat" id="sheetChat" href="#" target="_blank" rel="noopener">
+      <span class="sheet__actionIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 3.3 2.9 10.6c-.9.4-.9 1.6.1 1.9l6 2 2 6.2c.3 1 1.5 1 1.9.1l2.6-5.4 5.6-11.2c.3-.7-.4-1.3-1.1-1z" fill="currentColor"/></svg></span>
+      <span class="sheet__actionText"><b>Отправить в MetroChat</b><small>Ссылка скопируется — выберите чат в мессенджере</small></span>
+    </a>
+    <button class="sheet__action" type="button" id="sheetNative">
+      <span class="sheet__actionIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.6 10.6 15.4 6.4M8.6 13.4l6.8 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      <span class="sheet__actionText"><b>Другие приложения</b><small>Системное окно «Поделиться»</small></span>
+    </button>
+  </div>
+</div>
+
+<div class="install" id="install" hidden>
+  <img class="install__icon" src="./favicon.svg" alt="">
+  <div class="install__text"><b>MetroSearch как приложение</b><small>Быстрый доступ с домашнего экрана</small></div>
+  <button class="install__go" type="button" data-install-go>Установить</button>
+  <button class="install__x" type="button" data-install-close aria-label="Скрыть">✕</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

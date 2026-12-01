@@ -1,0 +1,130 @@
+/* Фон, полосы, индикатор загрузки и шапка */
+
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bg__grid {
+  position: absolute;
+  inset: -20%;
+  background-image: linear-gradient(to right, rgba(17, 19, 24, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 19, 24, 0.055) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(circle at 50% 30%, #000 0%, rgba(0, 0, 0, 0.5) 46%, transparent 76%);
+  -webkit-mask-image: radial-gradient(circle at 50% 30%, #000 0%, rgba(0, 0, 0, 0.5) 46%, transparent 76%);
+  animation: gridDrift 46s linear infinite;
+}
+
+.bg__glow {
+  position: absolute;
+  width: 60vmax;
+  height: 60vmax;
+  left: 50%;
+  top: -32vmax;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(26, 79, 208, 0.1), transparent 62%);
+  animation: glowPulse 14s ease-in-out infinite;
+}
+
+body[data-view="results"] .bg__grid {
+  mask-image: linear-gradient(to bottom, #000, transparent 380px);
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 380px);
+  animation: none;
+}
+
+@keyframes gridDrift {
+  to {
+    transform: translate3d(64px, 64px, 0);
+  }
+}
+
+@keyframes glowPulse {
+  50% {
+    opacity: 0.55;
+    transform: translateX(-50%) scale(1.08);
+  }
+}
+
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2.5px;
+  z-index: 90;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--red), var(--amber), transparent);
+  transform: translateX(-100%);
+}
+
+body.is-loading .bar {
+  opacity: 1;
+}
+
+body.is-loading .bar span {
+  animation: barRun 1.05s ease-in-out infinite;
+}
+
+@keyframes barRun {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+
+.hero {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 46px 22px 10px;
+  transition: padding 0.28s var(--ease);
+}
+
+body[data-view="home"] .hero {
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 24px;
+  padding: clamp(40px, 12vh, 130px) 22px 34px;
+}
+
+body[data-view="results"] .hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px 26px;
+  padding: 14px 24px 12px;
+  background: rgba(246, 244, 238, 0.82);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(224, 219, 205, 0.85);
+  animation: dropIn 0.34s var(--ease);
+}
+
+body[data-view="results"] .hero__tagline,
+body[data-view="results"] .chips,
+body[data-view="home"] .tabs,
+body[data-view="home"] .foot {
+  display: none;
+}
+
+@keyframes dropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}

@@ -1,0 +1,146 @@
+/* Вкладки и контентная область */
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(246, 244, 238, 0.9);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  animation: fadeIn 0.3s ease;
+}
+
+.tabs__inner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.tabs__list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs__list::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  padding: 12px 13px 13px;
+  color: var(--muted);
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--red);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.24s var(--ease);
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab.is-active {
+  color: var(--ink);
+}
+
+.tab.is-active::after {
+  transform: scaleX(1);
+}
+
+.tabs__share {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  margin-left: 8px;
+  padding: 7px 13px;
+  border: 1px solid rgba(216, 50, 31, 0.28);
+  border-radius: 999px;
+  background: rgba(216, 50, 31, 0.07);
+  color: var(--red);
+  font-size: 0.84rem;
+  font-weight: 640;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease);
+}
+
+.tabs__share svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.3s var(--ease);
+}
+
+.tabs__share:hover {
+  background: var(--red);
+  color: var(--card);
+  transform: translateY(-1px);
+}
+
+.tabs__share:hover svg {
+  transform: translate(2px, -2px) rotate(-6deg);
+}
+
+.view {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 22px 64px;
+}
+
+.wrap--wide {
+  max-width: 1180px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 18px;
+  color: var(--faint);
+  font-size: 0.83rem;
+  animation: fadeIn 0.3s ease;
+}
+
+.meta b {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.meta .sk {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.meta__dot {
+  color: var(--line-strong);
+}

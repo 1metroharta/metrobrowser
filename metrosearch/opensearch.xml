@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>MetroSearch</ShortName>
+  <Description>MetroSearch — поиск по маршрутам интернета</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Language>ru</Language>
+  <Image width="16" height="16" type="image/svg+xml">https://1metroharta.github.io/metrosearch/favicon.svg</Image>
+  <Url type="text/html" method="get" template="https://1metroharta.github.io/metrosearch/?q={searchTerms}"/>
+  <Url type="application/x-suggestions+json" method="get" template="https://1metroharta.github.io/metrosearch/?suggest={searchTerms}"/>
+</OpenSearchDescription>

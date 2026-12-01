@@ -1,0 +1,227 @@
+/* Фото, карты, пагинация, футер */
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 12px;
+}
+
+.ph {
+  position: relative;
+  display: block;
+  border-radius: 14px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  aspect-ratio: 4 / 3;
+  animation: fadeUp 0.5s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+.ph img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s var(--ease);
+}
+
+.ph:hover img {
+  transform: scale(1.06);
+}
+
+.ph__cap {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 22px 11px 9px;
+  background: linear-gradient(to top, rgba(8, 10, 14, 0.84), transparent);
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.28s ease, transform 0.28s var(--ease);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ph:hover .ph__cap,
+.ph:focus-visible .ph__cap {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ph--sk {
+  animation: shimmer 1.5s ease-in-out infinite;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 7%, transparent) 25%, color-mix(in srgb, var(--ink) 12%, transparent) 37%, color-mix(in srgb, var(--ink) 7%, transparent) 63%);
+  background-size: 400% 100%;
+}
+
+.maps {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.maps__map {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+  min-height: 380px;
+}
+
+#map {
+  width: 100%;
+  height: 460px;
+}
+
+.maps__hint {
+  position: absolute;
+  z-index: 500;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.76rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.maps__list {
+  display: grid;
+  gap: 8px;
+}
+
+.place {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s var(--ease);
+  animation: fadeUp 0.4s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 36ms);
+}
+
+.place:hover,
+.place.is-active {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.place__pin {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50% 50% 50% 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  transform: rotate(-45deg) translateY(1px);
+}
+
+.place__pin span {
+  transform: rotate(45deg);
+}
+
+.place b {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 620;
+  line-height: 1.3;
+}
+
+.place small {
+  display: block;
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 0.79rem;
+  line-height: 1.35;
+}
+
+.leaflet-container {
+  font-family: var(--font);
+}
+
+.leaflet-control-attribution {
+  font-size: 10px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 28px;
+  flex-wrap: wrap;
+}
+
+.pager__step,
+.pager__page {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.pager__step:hover,
+.pager__page:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.pager__page.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pager__step.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 22px;
+  color: var(--faint);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--line);
+  background: var(--glass);
+}
+
+.foot a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.foot a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}

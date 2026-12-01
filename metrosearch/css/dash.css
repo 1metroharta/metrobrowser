@@ -1,0 +1,344 @@
+/* Линия маршрута: свайп вверх от главного экрана */
+
+.dashHint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.82rem;
+  box-shadow: var(--shadow-md);
+  animation: hintFloat 3.4s ease-in-out infinite;
+}
+
+.dashHint svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+
+@keyframes hintFloat {
+  50% {
+    transform: translate(-50%, -5px);
+  }
+}
+
+.dash {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  transform: translateY(100%);
+  transition: transform 0.42s var(--ease);
+  will-change: transform;
+}
+
+.dash.is-open {
+  transform: translateY(0);
+}
+
+.dash.is-dragging {
+  transition: none;
+}
+
+.dash__top {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+}
+
+.dash__grab {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 46px;
+  height: 5px;
+  margin-left: -23px;
+  border-radius: 999px;
+  background: var(--line-2);
+}
+
+.dash__title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.dash__sub {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+
+.dash__close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--muted);
+}
+
+.dash__close svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dash__scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 18px 40px;
+}
+
+.route {
+  position: relative;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-left: 34px;
+}
+
+.route::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(to bottom, var(--line-2) 0 10px, transparent 10px 18px);
+}
+
+.station {
+  position: relative;
+  margin-bottom: 16px;
+  animation: fadeUp 0.45s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+.station::before {
+  content: "";
+  position: absolute;
+  left: -27px;
+  top: 22px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  background: var(--paper);
+}
+
+.station__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  color: var(--faint);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.station__label svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.dCard {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.dCard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+
+.dCard--wide {
+  grid-column: 1 / -1;
+}
+
+.dCard--accent {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 14%, var(--card)), var(--card) 70%);
+}
+
+.dCard__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--faint);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.wx {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.wx__temp {
+  font-size: 2.5rem;
+  font-weight: 780;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.wx__icon {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.wx__place {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.wx__days {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.wx__day {
+  flex: 1 1 0;
+  min-width: 68px;
+  padding: 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--card));
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.wx__day b {
+  display: block;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.newsList {
+  display: grid;
+  gap: 2px;
+}
+
+.newsItem {
+  display: block;
+  padding: 9px 8px;
+  border-radius: 10px;
+  color: var(--ink-soft);
+  font-size: 0.93rem;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.newsItem:hover {
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  color: var(--ink);
+}
+
+.newsItem small {
+  display: block;
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 2px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.match:last-child {
+  border-bottom: 0;
+}
+
+.match__teams {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.match__meta {
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.match__score {
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--card));
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.match__score.is-live {
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  color: var(--accent);
+  animation: livePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.dash__empty {
+  color: var(--faint);
+  font-size: 0.88rem;
+}
+
+@media (min-width: 1024px) {
+  .dash__scroll {
+    padding: 28px 28px 56px;
+  }
+
+  .route {
+    max-width: 1140px;
+  }
+}

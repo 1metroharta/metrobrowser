@@ -1,0 +1,289 @@
+/* MetroSearch 3.1 — правки и новые блоки */
+
+/* --- 0. Служебные блоки действительно скрываются --- */
+[hidden] {
+  display: none !important;
+}
+
+/* --- 0. Вкладки не сжимаются и не обрезают подписи --- */
+.tabs__list .tab {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+/* --- 1. Подсказки и история всегда поверх вкладок --- */
+body[data-view="results"] .hero {
+  z-index: 45;
+}
+
+.suggest {
+  z-index: 80 !important;
+}
+
+/* --- 2. Читаемый текст на любых обоях --- */
+.bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--scrim, transparent);
+  pointer-events: none;
+  transition: background 0.45s ease;
+}
+
+body[data-view="home"] .hero__tagline {
+  color: var(--wall-text);
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18);
+}
+
+/* «Линия маршрута» на главном экране — тёмный текст, а не белый */
+body[data-view="home"] .dashHint {
+  color: var(--ink, #111318);
+  text-shadow: none;
+}
+
+.btn--primary,
+.search__go:hover,
+.tabs__share:hover {
+  color: var(--on-accent, #fff);
+}
+
+/* --- 3. Плашка «поисковик по умолчанию» --- */
+body.has-sebar .topLeft {
+  top: calc(10px + var(--sebar-h, 0px));
+}
+
+.seBar {
+  position: relative;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 14px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent-2) 14%, var(--card)), var(--card) 62%);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.9rem;
+  animation: seDrop 0.45s var(--ease) both;
+}
+
+.seBar__dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: sePulse 2.4s ease-out infinite;
+}
+
+.seBar__text {
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.3;
+}
+
+.seBar__text b {
+  font-weight: 680;
+}
+
+.seBar__text small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.seBar__go {
+  flex: none;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.85rem;
+  font-weight: 640;
+  transition: transform 0.16s var(--ease), background-color 0.16s ease;
+}
+
+.seBar__go:hover {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  transform: translateY(-1px);
+}
+
+.seBar__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--faint);
+  font-size: 0.95rem;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.2s var(--ease);
+}
+
+.seBar__x:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+  transform: rotate(90deg);
+}
+
+@media (max-width: 700px) {
+  .seBar {
+    gap: 8px;
+    padding: 7px 8px 7px 11px;
+  }
+
+  .seBar__text b {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.84rem;
+    line-height: 1.25;
+  }
+
+  .seBar__text small {
+    display: none;
+  }
+
+  .seBar__go {
+    padding: 7px 11px;
+    font-size: 0.79rem;
+  }
+
+  .seBar__x {
+    width: 24px;
+    height: 24px;
+    font-size: 0.85rem;
+  }
+}
+
+@keyframes seDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@media (max-width: 520px) {
+  .install {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .install__text {
+    flex: 1 1 0;
+    padding-right: 24px;
+  }
+
+  .install__go {
+    flex: 1 1 100%;
+    padding: 10px 14px;
+  }
+
+  .install__x {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+}
+
+@keyframes sePulse {
+  70% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* --- 4. Иконки сайтов вместо цифр в выдаче --- */
+.item__fav {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s var(--ease), border-color 0.2s ease;
+}
+
+.item__fav img {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+}
+
+.item__fav b {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.item:hover .item__fav {
+  transform: translateY(-1px) scale(1.06);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.item__rail:has(.item__fav) {
+  width: 30px;
+}
+
+/* --- 5. Metro AI: первые 6 строк и «Читать дальше» --- */
+.ai__text.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  position: relative;
+}
+
+.ai__text.is-clamped::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.9em;
+  background: linear-gradient(transparent, var(--card));
+  pointer-events: none;
+}
+
+.aiMore {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 7px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  color: var(--accent);
+  font-size: 0.83rem;
+  font-weight: 640;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease);
+}
+
+.aiMore svg {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.25s var(--ease);
+}
+
+.aiMore:hover {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  transform: translateY(-1px);
+}
+
+.aiMore.is-open svg {
+  transform: rotate(180deg);
+}

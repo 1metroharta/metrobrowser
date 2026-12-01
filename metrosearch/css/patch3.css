@@ -1,0 +1,13 @@
+/* MetroSearch 3.1 — плавность 3D-эффекта обоев */
+
+/* Движение сглаживает JS (js/themes.js) на каждом кадре. CSS-переход на
+   transform добавлял второе сглаживание с задержкой, из-за чего обои
+   двигались резко и с отставанием. Оставляем переход только для фильтров. */
+body.has-3d .bg {
+  transition: filter 0.4s ease;
+}
+
+body.has-3d .bg__grid,
+body.has-3d .bg__glow {
+  transition: none;
+}

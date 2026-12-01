@@ -1,0 +1,393 @@
+/* Видео, новости и раскладка линии маршрута */
+
+.vids {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.vid {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  animation: fadeUp 0.4s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s ease;
+}
+
+.vid:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.vid__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  cursor: pointer;
+}
+
+.vid__frame iframe,
+.vid__thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.vid__thumb {
+  object-fit: cover;
+  opacity: 0.92;
+  transition: opacity 0.2s ease, transform 0.4s var(--ease);
+}
+
+.vid:hover .vid__thumb {
+  opacity: 1;
+  transform: scale(1.03);
+}
+
+.vid__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 60%);
+}
+
+.vid__play span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: #111318;
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.8);
+  transition: transform 0.2s var(--ease);
+}
+
+.vid:hover .vid__play span {
+  transform: scale(1.08);
+}
+
+.vid__play svg {
+  width: 22px;
+  height: 22px;
+  margin-left: 3px;
+}
+
+.vid__body {
+  padding: 11px 12px 13px;
+}
+
+.vid__title {
+  font-size: 0.95rem;
+  font-weight: 640;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.vid__meta {
+  margin-top: 5px;
+  color: var(--faint);
+  font-size: 0.77rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vid__badge {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.vid--skeleton .vid__frame {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+.newsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.newsCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  animation: fadeUp 0.4s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+  transition: transform 0.2s var(--ease), border-color 0.2s ease;
+}
+
+.newsCard:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.newsCard__src {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.newsCard__src i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.newsCard__title {
+  font-size: 1.02rem;
+  font-weight: 660;
+  line-height: 1.36;
+  letter-spacing: -0.01em;
+}
+
+.newsCard__time {
+  margin-top: auto;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.newsCard--lead {
+  grid-column: 1 / -1;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-2) 10%, var(--card)), var(--card) 72%);
+}
+
+.newsCard--lead .newsCard__title {
+  font-size: 1.24rem;
+}
+
+/* Линия маршрута на широком экране: карточки разного размера */
+@media (min-width: 900px) {
+  .route {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    column-gap: 18px;
+    align-items: start;
+  }
+
+  .route::before {
+    left: 13px;
+    bottom: 24px;
+  }
+
+  .station:nth-child(1),
+  .station:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .station:nth-child(1) .dCard {
+    background: linear-gradient(140deg, color-mix(in srgb, var(--accent-2) 12%, var(--card)), var(--card) 68%);
+  }
+
+  .station:nth-child(2) .dCard {
+    min-height: 100%;
+  }
+}
+
+@media (max-width: 899px) {
+  .route {
+    display: block;
+  }
+}
+
+/* --- Видео в отдельном окне --- */
+
+.vid__frame:focus-visible {
+  outline: 2.5px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.vidWin {
+  position: fixed;
+  inset: 0;
+  z-index: 92;
+  display: grid;
+  place-items: center;
+  padding: clamp(8px, 2vw, 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgba(8, 10, 14, 0.62);
+  backdrop-filter: blur(6px);
+  animation: fadeIn 0.18s ease;
+}
+
+.vidWin__card {
+  position: relative;
+  width: min(1080px, 100%);
+  margin: auto;
+  padding: 14px 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  animation: sheetUp 0.26s var(--ease);
+}
+
+.vidWin__x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.vidWin__player {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;
+}
+
+.vidWin__player iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.vidWin__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 12px 4px 0;
+}
+
+.vidWin__head h2 {
+  flex: 1 1 320px;
+  font-size: 1.05rem;
+  font-weight: 680;
+  line-height: 1.35;
+}
+
+.vidWin__head p {
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+
+.vidWin__head a {
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 640;
+  text-decoration: none;
+}
+
+.vidWin__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px 4px 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.vidWin__more h3 {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.vidWin__list {
+  display: grid;
+  gap: 8px;
+  max-height: min(46vh, 420px);
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.vidRow {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.vidRow img {
+  width: 120px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.vidRow b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 620;
+  line-height: 1.3;
+}
+
+.vidRow small {
+  display: block;
+  margin-top: 3px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.vidRow:hover,
+.vidRow.is-on {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+}
+
+@media (max-width: 640px) {
+  .vidWin {
+    padding: 8px;
+  }
+
+  .vidWin__card {
+    padding: 10px 10px 14px;
+    border-radius: 16px;
+  }
+
+  .vidRow {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
+
+  .vidRow img {
+    width: 92px;
+  }
+}

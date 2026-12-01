@@ -1,0 +1,24 @@
+{
+  "name": "MetroSearch — поиск по маршрутам интернета",
+  "short_name": "MetroSearch",
+  "description": "Веб, фото, видео, новости, карты и ответ Metro AI",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#f6f4ee",
+  "theme_color": "#f6f4ee",
+  "categories": ["productivity", "utilities", "news"],
+  "icons": [
+    { "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Фото", "url": "./?tab=images" },
+    { "name": "Видео", "url": "./?tab=video" },
+    { "name": "Новости", "url": "./?tab=news" }
+  ]
+}
