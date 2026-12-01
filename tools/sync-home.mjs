@@ -19,6 +19,18 @@ async function put(relative, content) {
   console.log(`home → ${relative}`);
 }
 
+/* Обои главной лежат рядом с ней: app/wallpapers/*.jpg. */
+async function copyWallpapers(relativeDir) {
+  const from = path.join(ROOT, 'app', 'wallpapers');
+  const to = path.join(ROOT, relativeDir, 'wallpapers');
+  await fs.mkdir(to, { recursive: true });
+  const files = (await fs.readdir(from)).filter((name) => name.endsWith('.jpg'));
+  for (const name of files) {
+    await fs.copyFile(path.join(from, name), path.join(to, name));
+  }
+  console.log(`wallpapers (${files.length}) → ${relativeDir}/wallpapers`);
+}
+
 const source = await read();
 
 /* Сайт: страница «Старт» лежит на уровень ниже, поэтому иконка на уровень выше. */
@@ -29,6 +41,11 @@ await put('android/app/src/main/assets/home.html', source);
 
 /* iOS: файл кладётся в бандл как ресурс с плоским именем. */
 await put('ios/Sources/Resources/home.html', source);
+
+/* Обои — рядом с главной на всех трёх платформах. */
+await copyWallpapers('docs/start');
+await copyWallpapers('android/app/src/main/assets');
+await copyWallpapers('ios/Sources/Resources');
 
 /* Скрипт перевода живёт в одном месте: app/js/translate.js оборачивает его
    в window.MB_TRANSLATE_JS, а Android и iOS читают чистый текст из бандла. */

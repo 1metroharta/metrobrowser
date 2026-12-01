@@ -434,7 +434,8 @@ dialog[open] { animation: dlgIn .24s cubic-bezier(.2,.8,.2,1); }
 .dlg__head h2 { margin: 0; font-size: 16.5px; letter-spacing: -.02em; }
 .dlg__x { width: 31px; height: 31px; border-radius: 10px; color: var(--muted); display: grid; place-items: center; }
 .dlg__x:hover { background: var(--field); color: var(--ink); }
-.dlg__body { display: grid; gap: 10px; padding: 6px 19px 18px; overflow: auto; scrollbar-width: thin; flex: 1 1 auto; min-height: 0; }
+.dlg__body { display: flex; flex-direction: column; gap: 10px; padding: 6px 19px 18px; overflow: auto; scrollbar-width: thin; flex: 1 1 auto; min-height: 0; }
+.dlg__body > * { flex: 0 0 auto; }
 .dlg__body label { font-size: 11.5px; color: var(--muted); }
 .dlg__body input[type='text'], .dlg__body input[type='url'], .dlg__body select {
   width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px;
@@ -475,7 +476,7 @@ dialog button:focus-visible { outline: 2px solid var(--accent-2); outline-offset
 .secRow__move:disabled { opacity: .35; }
 
 /* Обои */
-.wgTabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.wgTabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; min-height: 34px; }
 .wgTabs::-webkit-scrollbar { display: none; }
 .wgTabs button {
   flex: none; padding: 6px 12px; border-radius: 999px; font-size: 12px;
@@ -605,19 +606,6 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 </header>
 
 <main class="stage" id="stage">
-  <section class="widgetsZone" id="widgetsZone" data-sec="widgets">
-    <div class="zoneHead">
-      <h2>Виджеты</h2>
-      <button type="button" id="editWidgets">Настроить</button>
-    </div>
-      <div class="widgets" id="widgets"></div>
-      <button class="zonePeek" id="peekBtn" type="button">
-        <span>Погода, новости и матчи</span>
-        <small>потяните вверх</small>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-  </section>
-
   <section class="hero col" data-sec="hero">
     <div class="searchWrap">
       <form class="search" id="searchForm" autocomplete="off">
@@ -640,6 +628,19 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
       <button class="chip" type="button" data-tab="news">Новости</button>
       <button class="chip" type="button" data-tab="maps">Карты</button>
     </nav>
+  </section>
+
+  <section class="widgetsZone" id="widgetsZone" data-sec="widgets">
+    <div class="zoneHead">
+      <h2>Виджеты</h2>
+      <button type="button" id="editWidgets">Настроить</button>
+    </div>
+      <div class="widgets" id="widgets"></div>
+      <button class="zonePeek" id="peekBtn" type="button">
+        <span>Погода, новости и матчи</span>
+        <small>прокрутите ниже</small>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
   </section>
 
   <section class="pinnedSec col" data-sec="pinned" id="secPinned">
@@ -794,460 +795,59 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     { url: 'https://1metroharta.github.io/metrosearch/', title: 'MetroSearch', host: 'metrosearch' }
   ];
 
-  var framed = false;
-  try { framed = window.parent && window.parent !== window; } catch (error) { framed = false; }
+  /* ── Обои: коллекция MetroSearch ───────────────────────────── */
 
-  /* ── Хранилище ─────────────────────────────────────────────── */
-
-  function read(key, fallback) {
-    try {
-      var raw = localStorage.getItem(KEY + key);
-      return raw === null ? fallback : JSON.parse(raw);
-    } catch (error) {
-      return fallback;
-    }
-  }
-
-  function write(key, value) {
-    try {
-      localStorage.setItem(KEY + key, JSON.stringify(value));
-      return true;
-    } catch (error) {
-      toast('Не хватило места в хранилище');
-      return false;
-    }
-  }
-
-  /* ── Обои: генератор сцен ──────────────────────────────────── */
-
-  function rng(seed) {
-    var s = ((seed || 1) * 9301 + 49297) % 233280;
-    return function () {
-      s = (s * 9301 + 49297) % 233280;
-      return s / 233280;
-    };
-  }
-
-  function pct(value) { return Math.round(value * 100) / 100; }
-
-  function ridge(w, h, base, amp, seed) {
-    var r = rng(seed);
-    var steps = 9;
-    var d = 'M0 ' + h + ' L0 ' + pct(base - amp * (0.3 + r() * 0.7));
-    for (var i = 1; i <= steps; i += 1) {
-      var x = Math.round((w * i) / steps);
-      var y = pct(base - amp * (0.2 + r() * 0.8) - Math.sin(i * 1.7 + seed) * amp * 0.2);
-      d += ' L' + x + ' ' + y;
-    }
-    return d + ' L' + w + ' ' + h + ' Z';
-  }
-
-  function bird(x, y, s, color, op) {
-    var sw = Math.max(1.2, s * 0.15);
-    return '<path d="M' + pct(x - s) + ' ' + pct(y) + 'q' + pct(s * 0.5) + ' ' + pct(-s * 0.6) + ' ' + pct(s) + ' 0q' +
-      pct(s * 0.5) + ' ' + pct(-s * 0.6) + ' ' + pct(s) + ' 0" fill="none" stroke="' + color +
-      '" stroke-width="' + pct(sw) + '" stroke-linecap="round" opacity="' + op + '"/>';
-  }
-
-  function pine(x, base, height, color, opacity) {
-    var w1 = height * 0.3, w2 = height * 0.42, w3 = height * 0.54;
-    return '<g fill="' + color + '" opacity="' + (opacity == null ? 1 : opacity) + '">' +
-      '<path d="M' + pct(x) + ' ' + pct(base - height) + ' L' + pct(x - w1) + ' ' + pct(base - height * 0.62) + ' L' + pct(x + w1) + ' ' + pct(base - height * 0.62) + 'Z"/>' +
-      '<path d="M' + pct(x) + ' ' + pct(base - height * 0.8) + ' L' + pct(x - w2) + ' ' + pct(base - height * 0.4) + ' L' + pct(x + w2) + ' ' + pct(base - height * 0.4) + 'Z"/>' +
-      '<path d="M' + pct(x) + ' ' + pct(base - height * 0.55) + ' L' + pct(x - w3) + ' ' + pct(base) + ' L' + pct(x + w3) + ' ' + pct(base) + 'Z"/>' +
-      '</g>';
-  }
-
-  function house(x, base, w, hgt, wall, roof, lit) {
-    var out = '<rect x="' + pct(x) + '" y="' + pct(base - hgt) + '" width="' + pct(w) + '" height="' + pct(hgt) + '" fill="' + wall + '"/>';
-    out += '<path d="M' + pct(x - w * 0.1) + ' ' + pct(base - hgt) + ' L' + pct(x + w / 2) + ' ' + pct(base - hgt - w * 0.62) +
-      ' L' + pct(x + w * 1.1) + ' ' + pct(base - hgt) + 'Z" fill="' + roof + '"/>';
-    if (lit) {
-      out += '<rect x="' + pct(x + w * 0.22) + '" y="' + pct(base - hgt * 0.62) + '" width="' + pct(w * 0.22) + '" height="' + pct(hgt * 0.26) + '" fill="' + lit + '" opacity=".92"/>';
-      out += '<rect x="' + pct(x + w * 0.6) + '" y="' + pct(base - hgt * 0.62) + '" width="' + pct(w * 0.2) + '" height="' + pct(hgt * 0.26) + '" fill="' + lit + '" opacity=".7"/>';
-    }
-    return out;
-  }
-
-  var B = {};
-
-  B.mountains = function (w, h, pal, seed) {
-    var r = rng(seed + 5);
-    var sx = Math.round(w * (0.2 + r() * 0.6)), sy = Math.round(h * (0.16 + r() * 0.14)), sr = Math.round(w * (0.055 + r() * 0.045));
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + sx + '" cy="' + sy + '" r="' + sr * 4 + '" fill="url(#glow)" opacity=".5"/>' +
-      '<circle cx="' + sx + '" cy="' + sy + '" r="' + sr + '" fill="' + pal.sun + '"/>' +
-      '<path d="' + ridge(w, h, h * 0.58, h * 0.2, seed + 2) + '" fill="' + pal.land[2] + '" opacity=".55" filter="url(#soft)"/>' +
-      '<path d="' + ridge(w, h, h * 0.7, h * 0.26, seed + 8) + '" fill="' + pal.land[1] + '" opacity=".85"/>' +
-      '<path d="' + ridge(w, h, h * 0.84, h * 0.2, seed + 15) + '" fill="' + pal.land[0] + '"/>' +
-      '<rect y="' + Math.round(h * 0.6) + '" width="' + w + '" height="' + Math.round(h * 0.18) + '" fill="url(#mist)" opacity=".38"/>';
-    for (var i = 0; i < 9; i += 1) out += pine(w * (0.02 + r() * 0.96), h * 0.995, h * (0.03 + r() * 0.05), pal.land[0], 0.85);
-    return out;
-  };
-
-  B.lake = function (w, h, pal, seed) {
-    var r = rng(seed + 11);
-    var horizon = h * 0.62;
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.7) + '" cy="' + Math.round(horizon - h * 0.12) + '" r="' + Math.round(w * 0.13) + '" fill="url(#glow)" opacity=".85"/>' +
-      '<path d="' + ridge(w, h, horizon - h * 0.02, h * 0.17, seed + 4) + '" fill="' + pal.land[1] + '"/>' +
-      '<rect y="' + Math.round(horizon) + '" width="' + w + '" height="' + Math.round(h - horizon) + '" fill="url(#water)"/>' +
-      '<rect y="' + Math.round(horizon) + '" width="' + w + '" height="' + Math.round(h * 0.05) + '" fill="url(#mist)" opacity=".5"/>';
-    for (var i = 0; i < 22; i += 1) {
-      var y = horizon + (h - horizon) * (0.06 + r() * 0.9);
-      var bw = w * (0.04 + r() * 0.22);
-      var x = w * 0.52 + (r() - 0.5) * w * 0.4 * (1 - (y - horizon) / (h - horizon));
-      out += '<rect x="' + pct(x) + '" y="' + pct(y) + '" width="' + pct(bw) + '" height="2.4" rx="1.2" fill="' + pal.sun + '" opacity="' + pct(0.1 + r() * 0.35) + '"/>';
-    }
-    return out;
-  };
-
-  B.forest = function (w, h, pal, seed) {
-    var r = rng(seed + 21);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.68) + '" cy="' + Math.round(h * 0.24) + '" r="' + Math.round(w * 0.2) + '" fill="url(#glow)" opacity=".55"/>';
-    var layer;
-    for (layer = 0; layer < 3; layer += 1) {
-      var color = pal.land[layer === 0 ? 2 : layer === 1 ? 1 : 0];
-      var base = h * (0.7 + layer * 0.11);
-      var maxH = h * (0.2 + layer * 0.12);
-      for (var i = 0; i < 16; i += 1) {
-        out += pine(w * r(), base + h * 0.04, maxH * (0.55 + r() * 0.6), color, layer === 0 ? 0.8 : 1);
-      }
-      out += '<rect y="' + Math.round(base - h * 0.02) + '" width="' + w + '" height="' + Math.round(h * 0.1) + '" fill="url(#mist)" opacity="' + (layer === 0 ? 0.4 : 0.16) + '"/>';
-    }
-    return out;
-  };
-
-  B.dunes = function (w, h, pal, seed) {
-    var r = rng(seed + 31);
-    function dune(y, amp, phase) {
-      return 'M0 ' + pct(y) + ' C' + pct(w * 0.3) + ' ' + pct(y - amp) + ' ' + pct(w * 0.55) + ' ' + pct(y + amp) + ' ' + w + ' ' + pct(y - amp * 0.3) +
-        ' L' + w + ' ' + h + ' L0 ' + h + ' Z';
-    }
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * (0.3 + r() * 0.4)) + '" cy="' + Math.round(h * 0.3) + '" r="' + Math.round(w * 0.12) + '" fill="url(#glow)" opacity=".9"/>' +
-      '<circle cx="' + Math.round(w * 0.5) + '" cy="' + Math.round(h * 0.3) + '" r="' + Math.round(w * 0.045) + '" fill="' + pal.sun + '"/>';
-    out += '<path d="' + dune(h * 0.55, h * 0.06, r()) + '" fill="' + pal.land[2] + '" opacity=".8"/>';
-    out += '<path d="' + dune(h * 0.68, h * 0.05, r()) + '" fill="' + pal.land[1] + '"/>';
-    out += '<path d="' + dune(h * 0.82, h * 0.04, r()) + '" fill="' + pal.land[0] + '"/>';
-    return out;
-  };
-
-  B.sea = function (w, h, pal, seed) {
-    var r = rng(seed + 41);
-    var horizon = h * 0.54;
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.5) + '" cy="' + Math.round(horizon - h * 0.04) + '" r="' + Math.round(w * 0.22) + '" fill="url(#glow)" opacity=".9"/>' +
-      '<circle cx="' + Math.round(w * 0.5) + '" cy="' + Math.round(horizon - h * 0.06) + '" r="' + Math.round(w * 0.06) + '" fill="' + pal.sun + '"/>' +
-      '<rect y="' + Math.round(horizon) + '" width="' + w + '" height="' + Math.round(h - horizon) + '" fill="url(#sea)"/>';
-    for (var i = 0; i < 26; i += 1) {
-      var y = horizon + (h - horizon) * (0.03 + r() * 0.95);
-      var spread = w * 0.04 + (y - horizon) * 0.55;
-      var x = w * 0.5 + (r() - 0.5) * spread * 2;
-      out += '<rect x="' + pct(x) + '" y="' + pct(y) + '" width="' + pct(w * (0.015 + r() * 0.06)) + '" height="2" rx="1" fill="' + pal.sun + '" opacity="' + pct(0.15 + r() * 0.4) + '"/>';
-    }
-    out += '<path d="' + ridge(w, h, h * 0.995, h * 0.05, seed + 3) + '" fill="' + pal.land[0] + '" opacity=".9"/>';
-    return out;
-  };
-
-  B.field = function (w, h, pal, seed) {
-    var r = rng(seed + 51);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.76) + '" cy="' + Math.round(h * 0.2) + '" r="' + Math.round(w * 0.16) + '" fill="url(#glow)" opacity=".8"/>' +
-      '<path d="M0 ' + pct(h * 0.6) + ' C' + pct(w * 0.4) + ' ' + pct(h * 0.52) + ' ' + pct(w * 0.6) + ' ' + pct(h * 0.68) + ' ' + w + ' ' + pct(h * 0.58) + ' L' + w + ' ' + h + ' L0 ' + h + ' Z" fill="' + pal.land[2] + '"/>' +
-      '<path d="M0 ' + pct(h * 0.74) + ' C' + pct(w * 0.35) + ' ' + pct(h * 0.65) + ' ' + pct(w * 0.7) + ' ' + pct(h * 0.82) + ' ' + w + ' ' + pct(h * 0.7) + ' L' + w + ' ' + h + ' L0 ' + h + ' Z" fill="' + pal.land[1] + '"/>' +
-      '<path d="M0 ' + pct(h * 0.88) + ' C' + pct(w * 0.4) + ' ' + pct(h * 0.82) + ' ' + pct(w * 0.72) + ' ' + pct(h * 0.94) + ' ' + w + ' ' + pct(h * 0.86) + ' L' + w + ' ' + h + ' L0 ' + h + ' Z" fill="' + pal.land[0] + '"/>';
-    var tx = w * (0.16 + r() * 0.2);
-    out += '<path d="M' + pct(tx) + ' ' + pct(h * 0.8) + ' L' + pct(tx) + ' ' + pct(h * 0.66) + '" stroke="' + pal.land[0] + '" stroke-width="7"/>' +
-      '<ellipse cx="' + pct(tx) + '" cy="' + pct(h * 0.64) + '" rx="' + pct(w * 0.06) + '" ry="' + pct(w * 0.035) + '" fill="' + pal.land[0] + '"/>';
-    return out;
-  };
-
-  B.birds = function (w, h, pal, seed) {
-    var r = rng(seed + 61);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * (0.2 + r() * 0.6)) + '" cy="' + Math.round(h * 0.5) + '" r="' + Math.round(w * 0.3) + '" fill="url(#glow)" opacity=".55"/>';
-    for (var c = 0; c < 5; c += 1) {
-      out += '<ellipse cx="' + pct(w * r()) + '" cy="' + pct(h * (0.2 + r() * 0.35)) + '" rx="' + pct(w * (0.12 + r() * 0.22)) + '" ry="' + pct(h * (0.02 + r() * 0.035)) + '" fill="' + pal.sun + '" opacity="' + pct(0.06 + r() * 0.12) + '" filter="url(#soft)"/>';
-    }
-    var cx = w * (0.25 + r() * 0.4), cy = h * (0.3 + r() * 0.26);
-    for (var i = 0; i < 16; i += 1) {
-      var s = w * (0.015 + r() * 0.028);
-      out += bird(cx + (r() - 0.5) * w * 0.62, cy + (r() - 0.5) * h * 0.3, s, pal.land[0], pct(0.55 + r() * 0.45));
-    }
-    out += '<path d="' + ridge(w, h, h * 0.93, h * 0.08, seed + 6) + '" fill="' + pal.land[0] + '" opacity=".85"/>';
-    return out;
-  };
-
-  B.city = function (w, h, pal, seed) {
-    var r = rng(seed + 71);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.74) + '" cy="' + Math.round(h * 0.18) + '" r="' + Math.round(w * 0.16) + '" fill="url(#glow)" opacity=".75"/>' +
-      '<circle cx="' + Math.round(w * 0.74) + '" cy="' + Math.round(h * 0.18) + '" r="' + Math.round(w * 0.035) + '" fill="' + pal.sun + '"/>';
-    function line(baseY, minH, maxH, color, op, windows) {
-      var x = -40, block = '';
-      while (x < w + 40) {
-        var bw = Math.round(w * (0.05 + r() * 0.08));
-        var bh = Math.round(minH + r() * (maxH - minH));
-        var y = baseY - bh;
-        block += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + (bh + 4) + '" fill="' + color + '" opacity="' + op + '"/>';
-        if (windows) {
-          for (var wy = y + 12; wy < baseY - 10; wy += 22) {
-            for (var wx = x + 8; wx < x + bw - 8; wx += 16) {
-              if (r() > 0.45) block += '<rect x="' + wx + '" y="' + wy + '" width="5" height="7" fill="' + pal.sun + '" opacity="' + pct(0.25 + r() * 0.5) + '"/>';
-            }
-          }
-        }
-        x += bw + Math.round(w * 0.006);
-      }
-      return block;
-    }
-    out += line(h * 0.78, h * 0.1, h * 0.26, pal.land[2], 0.55, false);
-    out += line(h * 0.9, h * 0.14, h * 0.34, pal.land[1], 0.85, true);
-    out += line(h, h * 0.08, h * 0.22, pal.land[0], 1, true);
-    out += '<rect y="' + Math.round(h * 0.88) + '" width="' + w + '" height="' + Math.round(h * 0.12) + '" fill="url(#mist)" opacity=".2"/>';
-    return out;
-  };
-
-  B.village = function (w, h, pal, seed) {
-    var r = rng(seed + 81);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.24) + '" cy="' + Math.round(h * 0.2) + '" r="' + Math.round(w * 0.14) + '" fill="url(#glow)" opacity=".8"/>' +
-      '<circle cx="' + Math.round(w * 0.24) + '" cy="' + Math.round(h * 0.2) + '" r="' + Math.round(w * 0.04) + '" fill="' + pal.sun + '"/>';
-    out += '<path d="' + ridge(w, h, h * 0.7, h * 0.12, seed + 5) + '" fill="' + pal.land[2] + '" opacity=".6" filter="url(#soft)"/>';
-    for (var i = 0; i < 7; i += 1) {
-      var bw = w * (0.07 + r() * 0.05);
-      var bh = h * (0.06 + r() * 0.05);
-      out += house(w * (0.05 + r() * 0.72), h * (0.8 + r() * 0.12), bw, bh, pal.land[1], pal.land[0], pal.lit);
-    }
-    for (var t = 0; t < 6; t += 1) out += pine(w * r(), h * (0.83 + r() * 0.14), h * (0.1 + r() * 0.09), pal.land[0], 0.95);
-    out += '<path d="M0 ' + pct(h * 0.86) + ' C' + pct(w * 0.3) + ' ' + pct(h * 0.82) + ' ' + pct(w * 0.7) + ' ' + pct(h * 0.9) + ' ' + w + ' ' + pct(h * 0.85) + ' L' + w + ' ' + h + ' L0 ' + h + ' Z" fill="' + pal.snow + '"/>';
-    return out;
-  };
-
-  B.lighthouse = function (w, h, pal, seed) {
-    var horizon = h * 0.6;
-    var lx = w * 0.66;
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.3) + '" cy="' + Math.round(h * 0.24) + '" r="' + Math.round(w * 0.14) + '" fill="url(#glow)" opacity=".65"/>' +
-      '<rect y="' + Math.round(horizon) + '" width="' + w + '" height="' + Math.round(h - horizon) + '" fill="url(#sea)"/>';
-    out += '<path d="M0 ' + pct(horizon + 8) + ' L' + pct(w * 0.55) + ' ' + pct(horizon - 6) + ' L' + pct(w * 0.52) + ' ' + h + ' L0 ' + h + ' Z" fill="' + pal.land[0] + '"/>';
-    out += '<path d="M' + pct(lx - 26) + ' ' + pct(horizon - 6) + ' L' + pct(lx + 26) + ' ' + pct(horizon - 6) + ' L' + pct(lx + 16) + ' ' + pct(horizon - h * 0.2) + ' L' + pct(lx - 16) + ' ' + pct(horizon - h * 0.2) + ' Z" fill="' + pal.land[1] + '"/>';
-    out += '<rect x="' + pct(lx - 20) + '" y="' + pct(horizon - h * 0.235) + '" width="40" height="' + pct(h * 0.035) + '" fill="' + pal.land[0] + '"/>';
-    out += '<circle cx="' + pct(lx) + '" cy="' + pct(horizon - h * 0.22) + '" r="14" fill="' + pal.sun + '" filter="url(#glowSoft)"/>';
-    out += '<path d="M' + pct(lx) + ' ' + pct(horizon - h * 0.22) + ' L' + pct(lx - w * 0.55) + ' ' + pct(horizon - h * 0.3) + ' L' + pct(lx - w * 0.5) + ' ' + pct(horizon - h * 0.13) + ' Z" fill="' + pal.sun + '" opacity=".1"/>';
-    out += '<path d="M' + pct(lx) + ' ' + pct(horizon - h * 0.22) + ' L' + pct(lx + w * 0.4) + ' ' + pct(horizon - h * 0.29) + ' L' + pct(lx + w * 0.4) + ' ' + pct(horizon - h * 0.13) + ' Z" fill="' + pal.sun + '" opacity=".18"/>';
-    return out;
-  };
-
-  B.bridge = function (w, h, pal, seed) {
-    var horizon = h * 0.66;
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>' +
-      '<circle cx="' + Math.round(w * 0.52) + '" cy="' + Math.round(h * 0.26) + '" r="' + Math.round(w * 0.14) + '" fill="url(#glow)" opacity=".7"/>' +
-      '<rect y="' + Math.round(horizon) + '" width="' + w + '" height="' + Math.round(h - horizon) + '" fill="url(#sea)"/>';
-    var top = horizon - h * 0.16;
-    out += '<path d="M0 ' + pct(top) + ' Q' + pct(w * 0.5) + ' ' + pct(top - h * 0.2) + ' ' + w + ' ' + pct(top) + '" fill="none" stroke="' + pal.land[0] + '" stroke-width="10"/>';
-    out += '<rect y="' + pct(top + 4) + '" width="' + w + '" height="' + pct(h * 0.03) + '" fill="' + pal.land[0] + '"/>';
-    for (var i = 0; i <= 12; i += 1) {
-      var x = (w * i) / 12;
-      var y = top + 4 - Math.sin((Math.PI * i) / 12) * h * 0.1;
-      out += '<line x1="' + pct(x) + '" y1="' + pct(y) + '" x2="' + pct(x) + '" y2="' + pct(top + 4) + '" stroke="' + pal.land[0] + '" stroke-width="2" opacity=".8"/>';
-    }
-    out += '<rect x="' + pct(w * 0.14) + '" y="' + pct(horizon - h * 0.26) + '" width="14" height="' + pct(h * 0.26 + 10) + '" fill="' + pal.land[0] + '"/>';
-    out += '<rect x="' + pct(w * 0.82) + '" y="' + pct(horizon - h * 0.26) + '" width="14" height="' + pct(h * 0.26 + 10) + '" fill="' + pal.land[0] + '"/>';
-    for (var s = 0; s < 14; s += 1) {
-      out += '<rect x="' + pct(w * 0.1 + (s / 14) * w * 0.8) + '" y="' + pct(horizon + h * (0.02 + (s % 3) * 0.03)) + '" width="' + pct(w * 0.03) + '" height="2" fill="' + pal.sun + '" opacity=".25"/>';
-    }
-    return out;
-  };
-
-  B.tree = function (w, h, pal, seed) {
-    var r = rng(seed + 91);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>';
-    for (var i = 0; i < 90; i += 1) {
-      out += '<circle cx="' + pct(w * r()) + '" cy="' + pct(h * r() * 0.8) + '" r="' + pct(0.6 + r() * 1.6) + '" fill="#fff" opacity="' + pct(0.2 + r() * 0.7) + '"/>';
-    }
-    out += '<circle cx="' + Math.round(w * 0.22) + '" cy="' + Math.round(h * 0.16) + '" r="' + Math.round(w * 0.17) + '" fill="url(#glow)" opacity=".55"/>' +
-      '<circle cx="' + Math.round(w * 0.22) + '" cy="' + Math.round(h * 0.16) + '" r="' + Math.round(w * 0.05) + '" fill="#fff7e6"/>';
-    var base = h * 0.94;
-    out += '<path d="M0 ' + pct(base) + ' C' + pct(w * 0.3) + ' ' + pct(base - h * 0.04) + ' ' + pct(w * 0.7) + ' ' + pct(base + h * 0.02) + ' ' + w + ' ' + pct(base - h * 0.02) + ' L' + w + ' ' + h + ' L0 ' + h + ' Z" fill="' + pal.snow + '"/>';
-    out += pine(w * 0.56, base + 10, h * 0.62, pal.land[0]);
-    out += pine(w * 0.56, base + 10, h * 0.62, pal.land[1], 0.25);
-    var tones = ['#ffd166', '#ff6b6b', '#7ad3ff', '#b28bff', '#8ef0b6'];
-    for (var o = 0; o < 26; o += 1) {
-      var t = o / 26;
-      var y = base + 10 - h * 0.6 * t;
-      var half = w * 0.58 * (1 - t) * 0.5;
-      out += '<circle cx="' + pct(w * 0.56 + (r() - 0.5) * half * 1.6) + '" cy="' + pct(y + h * 0.03) + '" r="' + pct(w * (0.006 + r() * 0.006)) + '" fill="' + tones[o % tones.length] + '" opacity=".95"/>';
-    }
-    for (var p = 0; p < 5; p += 1) out += pine(w * r(), base + h * 0.02, h * (0.06 + r() * 0.1), pal.land[0], 0.9);
-    return out;
-  };
-
-  B.balls = function (w, h, pal, seed) {
-    var r = rng(seed + 101);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#sky)"/>';
-    var tones = ['#ff6b6b', '#ffd166', '#7ad3ff', '#b28bff', '#8ef0b6', '#ff9f43'];
-    for (var i = 0; i < 16; i += 1) {
-      var cx = w * r(), cy = h * r(), rad = w * (0.05 + r() * 0.12);
-      var color = tones[i % tones.length];
-      out += '<circle cx="' + pct(cx) + '" cy="' + pct(cy) + '" r="' + pct(rad * 1.9) + '" fill="' + color + '" opacity=".16" filter="url(#soft)"/>';
-      out += '<circle cx="' + pct(cx) + '" cy="' + pct(cy) + '" r="' + pct(rad) + '" fill="' + color + '" opacity=".9"/>';
-      out += '<circle cx="' + pct(cx - rad * 0.3) + '" cy="' + pct(cy - rad * 0.34) + '" r="' + pct(rad * 0.26) + '" fill="#fff" opacity=".55"/>';
-    }
-    for (var s = 0; s < 40; s += 1) out += '<circle cx="' + pct(w * r()) + '" cy="' + pct(h * r()) + '" r="' + pct(0.8 + r() * 2) + '" fill="#fff" opacity="' + pct(0.2 + r() * 0.6) + '"/>';
-    return out;
-  };
-
-  B.mesh = function (w, h, pal, seed) {
-    var r = rng(seed + 111);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="' + pal.sky[2] + '"/>';
-    var tones = pal.mesh || [pal.sky[0], pal.sky[1], pal.sun, pal.land[1], pal.land[2]];
-    for (var i = 0; i < 6; i += 1) {
-      var cx = w * (0.1 + r() * 0.8), cy = h * (0.1 + r() * 0.8), rad = w * (0.2 + r() * 0.35);
-      out += '<circle cx="' + pct(cx) + '" cy="' + pct(cy) + '" r="' + pct(rad) + '" fill="' + tones[i % tones.length] + '" opacity=".55" filter="url(#bigSoft)"/>';
-    }
-    for (var l = 0; l < 7; l += 1) {
-      var y = h * (0.1 + (l / 7) * 0.85);
-      out += '<path d="M0 ' + pct(y) + ' Q' + pct(w * 0.3) + ' ' + pct(y - h * 0.05) + ' ' + pct(w * 0.55) + ' ' + pct(y) + ' T' + w + ' ' + pct(y - h * 0.02) + '" fill="none" stroke="#fff" stroke-width="1.4" opacity=".1"/>';
-    }
-    return out;
-  };
-
-  B.waves = function (w, h, pal, seed) {
-    var r = rng(seed + 121);
-    var out = '<rect width="' + w + '" height="' + h + '" fill="url(#meshBg)"/>';
-    for (var i = 0; i < 26; i += 1) {
-      var y = (h * i) / 26;
-      var amp = h * (0.02 + r() * 0.05);
-      out += '<path d="M0 ' + pct(y) + ' C' + pct(w * 0.25) + ' ' + pct(y - amp) + ' ' + pct(w * 0.6) + ' ' + pct(y + amp) + ' ' + w + ' ' + pct(y - amp * 0.4) + '" fill="none" stroke="' + (i % 3 ? pal.sun : pal.land[1]) + '" stroke-width="' + pct(1 + r() * 2.4) + '" opacity="' + pct(0.12 + r() * 0.3) + '"/>';
-    }
-    return out;
-  };
-
-  var PALETTES = [
-    { id: 'dawn', name: 'рассвет', sky: ['#fbd9bd', '#f2a5a2', '#8f7aa8'], sun: '#fff2d9', land: ['#4a3a55', '#71546f', '#a77f8c'], snow: '#fdf6ef', lit: '#ffd98a', dark: false },
-    { id: 'dusk', name: 'сумерки', sky: ['#33295a', '#7a4a76', '#e08a6e'], sun: '#ffd8a8', land: ['#150f1f', '#2a1e36', '#47304b'], snow: '#cbb9d6', lit: '#ffcf7a', dark: true },
-    { id: 'night', name: 'ночь', sky: ['#050a18', '#0e1e3c', '#1f3d63'], sun: '#e8f0ff', land: ['#04070f', '#0a1424', '#12233a'], snow: '#b9cbe0', lit: '#ffe6a7', dark: true },
-    { id: 'sea', name: 'море', sky: ['#bfe6f2', '#8cc8df', '#5c9dba'], sun: '#fff8e6', land: ['#123647', '#1d5266', '#2f7a8c'], snow: '#eef9ff', lit: '#fff0b8', dark: false },
-    { id: 'sand', name: 'пески', sky: ['#fde8c8', '#f6c78d', '#e0a071'], sun: '#fff6df', land: ['#8d5a34', '#b87a45', '#dda76d'], snow: '#fdf2e1', lit: '#ffe3a1', dark: false },
-    { id: 'pine', name: 'хвоя', sky: ['#cfe6d8', '#93c0aa', '#4f7d6b'], sun: '#f2ffe9', land: ['#0b211c', '#153a30', '#225445'], snow: '#e8f5ea', lit: '#ffe9a8', dark: false },
-    { id: 'frost', name: 'мороз', sky: ['#e8f1fb', '#c3d6ec', '#8fa6c4'], sun: '#ffffff', land: ['#2f3d52', '#465a74', '#6b8199'], snow: '#ffffff', lit: '#ffe9b0', dark: false },
-    { id: 'ember', name: 'уголь', sky: ['#1a0d0a', '#4a1a14', '#a8432a'], sun: '#ffcb80', land: ['#0b0605', '#1c0e0b', '#331713'], snow: '#e6c2b0', lit: '#ffb14a', dark: true },
-    { id: 'plum', name: 'слива', sky: ['#2a1030', '#63214a', '#c05a6e'], sun: '#ffd6c4', land: ['#120510', '#260d1f', '#3c1631'], snow: '#e8c8d8', lit: '#ffc46b', dark: true },
-    { id: 'gold', name: 'золото', sky: ['#fff1cf', '#f7cf8b', '#d99a53'], sun: '#fff9e8', land: ['#5b3a1c', '#855629', '#b0793c'], snow: '#fdf1d8', lit: '#ffe6a5', dark: false },
-    { id: 'mint', name: 'мята', sky: ['#e6fcf4', '#b5ecdd', '#7ec9bd'], sun: '#ffffff', land: ['#12463f', '#1d6257', '#2d8577'], snow: '#f2fffb', lit: '#fff2b0', dark: false },
-    { id: 'ink', name: 'тушь', sky: ['#0d1116', '#1a2330', '#34485e'], sun: '#e9f2ff', land: ['#05070a', '#0b1016', '#151e29'], snow: '#c6d4e4', lit: '#ffd479', dark: true }
-  ];
-
+  // 25 фотографий из репозитория metrosearch (js/themes.js).
+  // Файлы лежат рядом с главной: app/wallpapers/<id>.jpg.
   var GROUPS = [
     { id: 'nature', name: 'Природа' },
-    { id: 'birds', name: 'Птицы' },
-    { id: 'city', name: 'Постройки' },
-    { id: 'ny', name: 'Новый год' },
-    { id: 'abstract', name: 'Абстракция' },
+    { id: 'sky', name: 'Небо' },
+    { id: 'city', name: 'Города' },
     { id: 'mine', name: 'Мои' }
   ];
 
-  var WALLS = [];
+  var PHOTOS = [
+    ['nature', 'forest', 'Сосны'],
+    ['nature', 'lake', 'Горное озеро'],
+    ['nature', 'desert', 'Дюны'],
+    ['nature', 'lavender', 'Лаванда'],
+    ['nature', 'beach', 'Берег'],
+    ['nature', 'sakura', 'Сакура'],
+    ['nature', 'rain', 'Дождь'],
+    ['nature', 'autumn', 'Осень'],
+    ['nature', 'dunes2', 'Белые пески'],
+    ['nature', 'terraces', 'Террасы'],
+    ['nature', 'tree', 'Одинокое дерево'],
+    ['nature', 'water', 'Под водой'],
+    ['nature', 'snow', 'Снег'],
+    ['nature', 'fog', 'Туман в лесу'],
+    ['nature', 'leaves', 'Листья'],
+    ['nature', 'wheat', 'Пшеница'],
+    ['sky', 'aurora', 'Аврора'],
+    ['sky', 'aurora2', 'Северное сияние'],
+    ['sky', 'stars', 'Звёздный океан'],
+    ['sky', 'ink', 'Туманные горы'],
+    ['sky', 'pastel', 'Пастель'],
+    ['city', 'city', 'Город ночью'],
+    ['city', 'neon', 'Неон-стрит'],
+    ['city', 'arch', 'Арки'],
+    ['city', 'balloons', 'Шары']
+  ];
 
   function buildWalls() {
-    var list = [];
-    var byId = function (id) { for (var i = 0; i < PALETTES.length; i += 1) if (PALETTES[i].id === id) return PALETTES[i]; return PALETTES[0]; };
-    function add(group, kind, palId, seed, name) {
-      var pal = byId(palId);
-      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" preserveAspectRatio="xMidYMid slice"><defs>' +
-        '<linearGradient id="sky" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="' + pal.sky[0] + '"/><stop offset=".55" stop-color="' + pal.sky[1] + '"/><stop offset="1" stop-color="' + pal.sky[2] + '"/></linearGradient>' +
-        '<radialGradient id="glow"><stop offset="0" stop-color="' + pal.sun + '" stop-opacity=".95"/><stop offset="1" stop-color="' + pal.sun + '" stop-opacity="0"/></radialGradient>' +
-        '<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
-        '<linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + pal.sky[2] + '"/><stop offset="1" stop-color="' + pal.land[0] + '"/></linearGradient>' +
-        '<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + pal.sky[1] + '"/><stop offset="1" stop-color="' + pal.land[0] + '"/></linearGradient>' +
-        '<linearGradient id="meshBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + pal.sky[0] + '"/><stop offset=".5" stop-color="' + pal.sky[1] + '"/><stop offset="1" stop-color="' + pal.sky[2] + '"/></linearGradient>' +
-        '<filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>' +
-        '<filter id="bigSoft"><feGaussianBlur stdDeviation="70"/></filter>' +
-        '<filter id="glowSoft"><feGaussianBlur stdDeviation="16"/></filter>' +
-        '</defs>' + B[kind](1200, 1600, pal, seed) + '</svg>';
-      list.push({
-        id: 'w' + list.length,
-        group: group,
-        name: name + ' · ' + pal.name,
-        dark: Boolean(pal.dark),
-        svg: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg).replace(/'/g, '%27')
-      });
-    }
-
-    add('nature', 'mountains', 'dawn', 3, 'Хребет');
-    add('nature', 'mountains', 'dusk', 7, 'Хребет');
-    add('nature', 'mountains', 'frost', 11, 'Хребет');
-    add('nature', 'mountains', 'night', 13, 'Хребет');
-    add('nature', 'mountains', 'ember', 17, 'Хребет');
-    add('nature', 'lake', 'dawn', 21, 'Озеро');
-    add('nature', 'lake', 'sea', 23, 'Озеро');
-    add('nature', 'lake', 'gold', 27, 'Озеро');
-    add('nature', 'lake', 'plum', 29, 'Озеро');
-    add('nature', 'forest', 'pine', 33, 'Лес');
-    add('nature', 'forest', 'mint', 37, 'Лес');
-    add('nature', 'forest', 'frost', 41, 'Лес');
-    add('nature', 'forest', 'ink', 43, 'Лес');
-    add('nature', 'dunes', 'sand', 47, 'Дюны');
-    add('nature', 'dunes', 'gold', 49, 'Дюны');
-    add('nature', 'sea', 'sea', 53, 'Море');
-    add('nature', 'sea', 'dusk', 57, 'Море');
-    add('nature', 'sea', 'night', 59, 'Море');
-    add('nature', 'field', 'mint', 61, 'Поле');
-    add('nature', 'field', 'gold', 63, 'Поле');
-
-    add('birds', 'birds', 'dawn', 67, 'Стая');
-    add('birds', 'birds', 'dusk', 69, 'Стая');
-    add('birds', 'birds', 'gold', 71, 'Стая');
-    add('birds', 'birds', 'sea', 73, 'Стая');
-    add('birds', 'birds', 'frost', 77, 'Стая');
-    add('birds', 'birds', 'plum', 79, 'Стая');
-    add('birds', 'birds', 'night', 83, 'Стая');
-    add('birds', 'birds', 'mint', 87, 'Стая');
-    add('birds', 'birds', 'sand', 89, 'Стая');
-    add('birds', 'birds', 'ember', 91, 'Стая');
-
-    add('city', 'city', 'night', 97, 'Город');
-    add('city', 'city', 'dusk', 99, 'Город');
-    add('city', 'city', 'dawn', 101, 'Город');
-    add('city', 'city', 'ink', 103, 'Город');
-    add('city', 'city', 'plum', 107, 'Город');
-    add('city', 'city', 'frost', 109, 'Город');
-    add('city', 'village', 'frost', 113, 'Деревня');
-    add('city', 'village', 'dawn', 115, 'Деревня');
-    add('city', 'village', 'pine', 117, 'Деревня');
-    add('city', 'village', 'gold', 119, 'Деревня');
-    add('city', 'lighthouse', 'dusk', 121, 'Маяк');
-    add('city', 'lighthouse', 'sea', 123, 'Маяк');
-    add('city', 'bridge', 'night', 127, 'Мост');
-    add('city', 'bridge', 'gold', 129, 'Мост');
-
-    add('ny', 'tree', 'night', 131, 'Ёлка');
-    add('ny', 'tree', 'plum', 133, 'Ёлка');
-    add('ny', 'tree', 'ink', 137, 'Ёлка');
-    add('ny', 'tree', 'sea', 139, 'Ёлка');
-    add('ny', 'balls', 'night', 141, 'Шары');
-    add('ny', 'balls', 'plum', 143, 'Шары');
-    add('ny', 'balls', 'dusk', 147, 'Шары');
-    add('ny', 'village', 'frost', 149, 'Снежная деревня');
-    add('ny', 'village', 'night', 151, 'Снежная деревня');
-    add('ny', 'lake', 'frost', 153, 'Зимнее озеро');
-
-    add('abstract', 'mesh', 'plum', 157, 'Меша');
-    add('abstract', 'mesh', 'sea', 159, 'Меша');
-    add('abstract', 'mesh', 'gold', 161, 'Меша');
-    add('abstract', 'mesh', 'ink', 163, 'Меша');
-    add('abstract', 'mesh', 'mint', 165, 'Меша');
-    add('abstract', 'waves', 'ink', 167, 'Волны');
-    add('abstract', 'waves', 'plum', 169, 'Волны');
-    add('abstract', 'waves', 'sea', 171, 'Волны');
-
-    return list;
+    return PHOTOS.map(function (row) {
+      return {
+        id: 'w-' + row[1],
+        group: row[0],
+        name: row[2],
+        dark: true,
+        src: 'wallpapers/' + row[1] + '.jpg'
+      };
+    });
   }
 
-  WALLS = buildWalls();
+  var WALLS = buildWalls();
+
 
   var framed = false;
   try { framed = window.parent && window.parent !== window; } catch (error) { framed = false; }
@@ -1274,7 +874,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   }
 
   var defaultLayout = {
-    order: ['widgets', 'hero', 'pinned', 'recent'],
+    order: ['hero', 'recent', 'pinned', 'widgets'],
     off: { recent: false },
     widgets: { weather: true, news: true, matches: true },
     city: 'moscow'
@@ -1282,11 +882,15 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 
   var savedLayout = read('layout', null) || {};
   var layoutOrder = Array.isArray(savedLayout.order) && savedLayout.order.length ? savedLayout.order : defaultLayout.order.slice();
-  if (layoutOrder.indexOf('hero') === -1) layoutOrder = defaultLayout.order.slice();
+  // Старый порядок начинался с виджетов — после обновления поиск всегда сверху.
+  if (layoutOrder.indexOf('hero') === -1 || layoutOrder.indexOf('widgets') === 0) layoutOrder = defaultLayout.order.slice();
 
   var savedWall = read('wall', null);
-  if (!savedWall || !savedWall.value) savedWall = { kind: 'scene', value: 'w0', dark: false };
-  if (savedWall.kind === 'preset') savedWall = { kind: 'scene', value: 'w' + Math.max(0, WALLS.findIndex(function (item) { return item.name.indexOf('Город') === 0; })), dark: true };
+  if (!savedWall || !savedWall.value) savedWall = { kind: 'scene', value: WALLS[0].id, dark: true };
+  // Старые SVG-обои больше не существуют — переводим на фото.
+  if (savedWall.kind !== 'scene' && savedWall.kind !== 'image') savedWall = { kind: 'scene', value: WALLS[0].id, dark: true };
+  if (savedWall.kind === 'scene') savedWall.dark = true;
+  if (savedWall.kind === 'image' && !savedWall.value) savedWall = { kind: 'scene', value: WALLS[0].id, dark: true };
 
   var state = {
     pinned: read('pinned', null),
@@ -1309,6 +913,15 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 
   if (!Array.isArray(state.pinned) || !state.pinned.length) {
     state.pinned = DEFAULT_PINS.slice();
+    write('pinned', state.pinned);
+  }
+  // Кинопоиск и Лента убраны из набора сайтов — чистим их и в сохранённых закладках.
+  var LEGACY_PINS = /(^|\.)(kinopoisk\.ru|lenta\.ru)$/i;
+  var keptPins = state.pinned.filter(function (item) {
+    try { return !LEGACY_PINS.test(new URL(item.url).host); } catch (error) { return true; }
+  });
+  if (keptPins.length !== state.pinned.length) {
+    state.pinned = keptPins.length ? keptPins : DEFAULT_PINS.slice();
     write('pinned', state.pinned);
   }
   if (!Array.isArray(state.custom)) state.custom = [];
@@ -1428,7 +1041,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     var mine = customById(wall.value);
     if (mine) return mine.data;
     var hit = wallById(wall.value);
-    return hit ? hit.svg : '';
+    return hit ? hit.src : '';
   }
 
   function applyTheme() {
@@ -1437,7 +1050,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     var meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) meta.setAttribute('content', dark ? 'dark' : 'light');
-    document.documentElement.style.setProperty('--wall-shade', dark ? '.5' : '.3');
+    document.documentElement.style.setProperty('--wall-shade', dark ? '.62' : '.34');
     document.documentElement.dataset.glass = state.glass ? 'on' : 'off';
     var pick = $('themePick');
     if (pick) {
@@ -1508,7 +1121,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
       });
     } else {
       items = WALLS.filter(function (item) { return item.group === state.wgGroup; }).map(function (item) {
-        return { id: item.id, name: item.name, data: item.svg, dark: item.dark };
+        return { id: item.id, name: item.name, data: item.src, dark: item.dark };
       });
     }
     items.forEach(function (item) {
@@ -2030,50 +1643,27 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     else loadMatches(body);
   });
 
-  /* ── Прокрутка: виджеты спрятаны, но чуть видны ───────────── */
+  /* ── Прокрутка: поиск сверху, виджеты — ниже, за прокруткой ── */
 
   var stage = $('stage');
 
-  var peekAnchor = -1;
-  var peekLocked = false;
-
-  function setupPeek(force) {
-    var bar = $('peekBtn');
-    if (!bar) return;
-    if (peekLocked && !force) return;
-    var header = document.querySelector('.topbar').offsetHeight || 78;
-    var target = Math.max(0, bar.getBoundingClientRect().top + stage.scrollTop - header - 2);
-    var previous = stage.style.scrollBehavior;
-    stage.style.scrollBehavior = 'auto';
-    peekAnchor = target;
-    stage.scrollTop = target;
-    stage.style.scrollBehavior = previous;
-    syncPeek();
-  }
-
-  function syncPeek() {
-    var bar = $('peekBtn');
-    if (!bar) return;
-    var header = document.querySelector('.topbar').offsetHeight || 78;
-    var visible = bar.getBoundingClientRect().bottom - header;
-    bar.style.opacity = visible > 24 ? '1' : '0.25';
+  // Главная всегда открывается сверху: поиск на первом экране.
+  function setupPeek() {
+    stage.scrollTop = 0;
   }
 
   $('peekBtn').addEventListener('click', function () {
-    stage.scrollTo({ top: 0, behavior: 'smooth' });
+    var zone = $('widgetsZone');
+    if (zone) zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  stage.addEventListener('scroll', syncPeek, { passive: true });
-  window.addEventListener('resize', function () {
-    movePill();
-    syncPeek();
-  });
+  window.addEventListener('resize', movePill);
 
   /* ── Настройки главной ─────────────────────────────────────── */
 
   var SECTIONS = [
-    { id: 'widgets', title: 'Виджеты', note: 'погода, новости, матчи' },
     { id: 'hero', title: 'Поиск', note: 'строка поиска и разделы' },
+    { id: 'widgets', title: 'Виджеты', note: 'погода, новости, матчи' },
     { id: 'pinned', title: 'Закреплённые', note: 'плитки любимых страниц' },
     { id: 'recent', title: 'Недавние', note: 'последние открытые страницы' }
   ];
@@ -2437,10 +2027,6 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     movePill();
     setupPeek();
   });
-
-  stage.addEventListener('scroll', function () {
-    if (peekAnchor >= 0 && Math.abs(stage.scrollTop - peekAnchor) > 40) peekLocked = true;
-  }, { passive: true });
 
   var peekFix = setTimeout(function () { setupPeek(); }, 120);
   window.addEventListener('load', function () {

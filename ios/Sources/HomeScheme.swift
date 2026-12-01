@@ -30,8 +30,37 @@ final class HomeSchemeHandler: NSObject, WKURLSchemeHandler {
         return fallback
     }
 
+    /* Обои главной: home.html просит wallpapers/<имя>.jpg с той же схемы,
+       файлы лежат в бандле ресурсами. */
+    private static func wallpaper(for path: String) -> Data? {
+        let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        guard !name.isEmpty else { return nil }
+        let candidates = [
+            Bundle.main.url(forResource: "wallpapers/\(name)", withExtension: "jpg"),
+            Bundle.main.url(forResource: name, withExtension: "jpg"),
+        ]
+        for case let url? in candidates {
+            if let data = try? Data(contentsOf: url) { return data }
+        }
+        return nil
+    }
+
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let requestURL = urlSchemeTask.request.url else { return }
+
+        if requestURL.path.hasPrefix("/wallpapers/"), let photo = Self.wallpaper(for: requestURL.path) {
+            let response = URLResponse(
+                url: requestURL,
+                mimeType: "image/jpeg",
+                expectedContentLength: photo.count,
+                textEncodingName: nil
+            )
+            urlSchemeTask.didReceive(response)
+            urlSchemeTask.didReceive(photo)
+            urlSchemeTask.didFinish()
+            return
+        }
+
         let data = Data(Self.html().utf8)
         let response = URLResponse(
             url: requestURL,
