@@ -1,0 +1,123 @@
+name: Fixup 1.3.1b
+
+on:
+  push:
+    paths:
+      - '.github/workflows/fixup.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fixup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Клонирование
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Патч исходников
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+
+          def load(path):
+              return pathlib.Path(path).read_text(encoding='utf-8').split('\n')
+
+          def save(path, lines):
+              text = '\n'.join(lines)
+              pathlib.Path(path).write_text(text, encoding='utf-8')
+              print('ok', path)
+
+          def find(lines, marker, start=0, stop=None):
+              stop = len(lines) if stop is None else stop
+              hits = [i for i in range(start, stop) if lines[i].strip() == marker]
+              if len(hits) != 1:
+                  sys.exit(f'НЕ НАЙДЕНО уникально ({len(hits)}): {marker}')
+              return hits[0]
+
+          def indent_of(line):
+              return line[:len(line) - len(line.lstrip())]
+
+          def apply(path, ops):
+              lines = load(path)
+              for index, kind, block in sorted(ops, key=lambda o: -o[0]):
+                  if kind == 'replace':
+                      lines[index:index + 1] = block
+              save(path, lines)
+
+          MAIN = 'android/app/src/main/java/io/github/metroharta/metrobrowser/MainActivity.kt'
+          lines = load(MAIN)
+          ops = []
+
+          i = find(lines, 'menuRow("i", "О браузере", "1.2 · что нового") { showAbout() }')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [pad + 'menuRow("i", "О браузере", "$appVersion · что нового") { showAbout() }']))
+
+          i = find(lines, 'text = "Metrobrowser 1.2"')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [pad + 'text = "Metrobrowser $appVersion"']))
+
+          apply(MAIN, ops)
+          PY
+
+      - name: Коммит патча
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android
+          git commit -m "Android 1.3.1: «О браузере» показывает реальную версию"
+          git push origin HEAD:main
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          yes | "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Сборка APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Переименование
+        run: cp android/app/build/outputs/apk/release/app-release.apk metrobrowser.apk
+
+      - name: Проверка версии APK
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging metrobrowser.apk | head -1
+
+      - name: Публикация android-latest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Metrobrowser для Android (последняя сборка)
+          body: |
+            Всегда свежий APK для установки из файла (Android 8.0+).
+            Ссылка постоянная: обновление из приложения скачивает именно её.
+            Поиск по умолчанию: MetroSearch.
+          files: metrobrowser.apk
+
+      - name: Публикация android-v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.0
+          name: Metrobrowser для Android
+          body: |
+            APK для установки из файла (Android 8.0+).
+            Сюда же смотрит обновление в уже установленных версиях приложения.
+            Поиск по умолчанию: MetroSearch.
+          files: metrobrowser.apk
