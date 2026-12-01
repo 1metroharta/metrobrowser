@@ -198,14 +198,6 @@ jobs:
               ('versionCode = 4\n        versionName = "1.3.0"',
                'versionCode = 5\n        versionName = "1.3.1"'),
           ])
-          swap('.github/workflows/android.yml', [
-              ('tag_name: android-v1.0.0', 'tag_name: android-latest'),
-              ('name: Metrobrowser для Android 1.0.0', 'name: Metrobrowser для Android (последняя сборка)'),
-              ('APK для установки из файла (Android 8.0+).',
-               'Всегда свежий APK для установки из файла (Android 8.0+).'),
-              ('Подпись отладочная — для личной установки этого достаточно.',
-               'Ссылка постоянная: обновление из приложения скачивает именно её.'),
-          ])
           swap('package.json', [('"version": "1.3.0"', '"version": "1.3.1"')])
           swap('app/index.html', [('<meta name="version" content="1.3.0">', '<meta name="version" content="1.3.1">')])
           swap('docs/index.html', [
@@ -229,8 +221,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f .github/workflows/fixup.yml
-          git add -A
+          git add android app docs ios package.json README.md
           git commit -m "Android 1.3.1: обновление ставится поверх текущей версии"
           git push origin HEAD:main
 
