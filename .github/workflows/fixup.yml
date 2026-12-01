@@ -1,0 +1,287 @@
+name: Fixup 1.3.1
+
+on:
+  push:
+    paths:
+      - '.github/workflows/fixup.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fixup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Клонирование
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Патч исходников
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+
+          def load(path):
+              return pathlib.Path(path).read_text(encoding='utf-8').split('\n')
+
+          def save(path, lines):
+              text = '\n'.join(lines)
+              pathlib.Path(path).write_text(text, encoding='utf-8')
+              print('ok', path)
+
+          def find(lines, marker, start=0, stop=None):
+              stop = len(lines) if stop is None else stop
+              hits = [i for i in range(start, stop) if lines[i].strip() == marker]
+              if len(hits) != 1:
+                  sys.exit(f'НЕ НАЙДЕНО уникально ({len(hits)}): {marker}')
+              return hits[0]
+
+          def indent_of(line):
+              return line[:len(line) - len(line.lstrip())]
+
+          def apply(path, ops):
+              """ops: (index, kind, block) where kind in replace/insert/delete."""
+              lines = load(path)
+              for index, kind, block in sorted(ops, key=lambda o: -o[0]):
+                  if kind == 'replace':
+                      lines[index:index + 1] = block
+                  elif kind == 'insert':
+                      lines[index:index] = block
+                  else:
+                      lines[index:index + 1] = []
+              save(path, lines)
+              return lines
+
+          # ── MainActivity.kt ──────────────────────────────────────────────
+          MAIN = 'android/app/src/main/java/io/github/metroharta/metrobrowser/MainActivity.kt'
+          lines = load(MAIN)
+          ops = []
+
+          i = find(lines, 'if (id == downloadId) installUpdate()')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [
+              pad + 'if (id == downloadId) {',
+              pad + '    downloadId = -1L',
+              pad + '    if (downloadSucceeded(id)) installUpdate() else toast("Не удалось скачать обновление")',
+              pad + '}',
+          ]))
+
+          i = find(lines, 'override fun onCreate(savedInstanceState: Bundle?) {')
+          ops.append((i, 'insert', [
+              '    /* Версия берётся из самого APK, а не из константы: раньше здесь стояло',
+              '       «1.2.0», и обновление предлагалось даже на самой свежей версии. */',
+              '    private val appVersion: String',
+              '        get() = try {',
+              '            packageManager.getPackageInfo(packageName, 0).versionName ?: "?"',
+              '        } catch (error: Exception) {',
+              '            "?"',
+              '        }',
+              '',
+              '    private val appVersionCode: Long',
+              '        get() = try {',
+              '            val info = packageManager.getPackageInfo(packageName, 0)',
+              '            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {',
+              '                info.longVersionCode',
+              '            } else {',
+              '                @Suppress("DEPRECATION")',
+              '                info.versionCode.toLong()',
+              '            }',
+              '        } catch (error: Exception) {',
+              '            0L',
+              '        }',
+              '',
+              '    private fun downloadSucceeded(id: Long): Boolean {',
+              '        return try {',
+              '            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager',
+              '            val cursor = manager.query(DownloadManager.Query().setFilterById(id))',
+              '            cursor.use {',
+              '                it.moveToFirst() &&',
+              '                    it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL',
+              '            }',
+              '        } catch (error: Exception) {',
+              '            false',
+              '        }',
+              '    }',
+              '',
+          ]))
+
+          i = find(lines, 'text = "версия $VERSION · MetroSearch"')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [pad + 'text = "версия $appVersion · MetroSearch"']))
+
+          i = find(lines, 'val hasUpdate = latest != null && compareVersions(latest, VERSION) > 0')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [
+              pad + 'val hasUpdate = latest != null && compareVersions(latest, appVersion) > 0',
+          ]))
+
+          i = find(lines, 'infoRow("Установлено", VERSION)')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [
+              pad + 'infoRow("Установлено", appVersion)',
+              pad + 'infoRow("Последняя доступная", latest ?: "нет данных")',
+          ]))
+          i = find(lines, 'infoRow("На GitHub", latest ?: "нет данных")')
+          ops.append((i, 'delete', []))
+
+          i = find(lines, 'text = "Открыть релизы на GitHub"')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [pad + 'text = "Открыть страницу загрузки"']))
+
+          i = find(lines, 'setTitle("Metrobrowser $VERSION")')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [pad + 'setTitle("Metrobrowser $appVersion")']))
+
+          i = find(lines, 'val request = DownloadManager.Request(Uri.parse(APK_URL)).apply {')
+          pad = indent_of(lines[i])
+          ops.append((i, 'insert', [
+              pad + '/* Старый файл мог остаться от прошлой попытки: DownloadManager',
+              pad + '   дописывал бы в него, и установщик снова запускал старый APK. */',
+              pad + 'File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "metrobrowser-update.apk").delete()',
+          ]))
+
+          i = find(lines, 'if (!file.exists()) {')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [pad + 'if (!file.exists() || file.length() == 0L) {']))
+          close = None
+          for j in range(i + 1, i + 8):
+              if lines[j].strip() == '}':
+                  close = j
+                  break
+          if close is None:
+              sys.exit('не найден конец блока if (!file.exists())')
+          ops.append((close + 1, 'insert', [
+              pad + '/* Проверяем скачанный APK до запуска установщика: если там старая',
+              pad + '   версия, Android молча отклоняет установку поверх новой. */',
+              pad + 'val archive = packageManager.getPackageArchiveInfo(file.absolutePath, 0)',
+              pad + 'if (archive == null || archive.packageName != packageName) {',
+              pad + '    file.delete()',
+              pad + '    toast("Файл обновления повреждён — попробуйте ещё раз")',
+              pad + '    return',
+              pad + '}',
+              pad + 'val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {',
+              pad + '    archive.longVersionCode',
+              pad + '} else {',
+              pad + '    @Suppress("DEPRECATION")',
+              pad + '    archive.versionCode.toLong()',
+              pad + '}',
+              pad + 'if (archiveCode <= appVersionCode) {',
+              pad + '    file.delete()',
+              pad + '    toast("Сервер отдал старую сборку — обновление станет доступно позже")',
+              pad + '    return',
+              pad + '}',
+          ]))
+
+          i = find(lines, 'private const val APK_URL = "https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk"')
+          pad = indent_of(lines[i])
+          ops.append((i, 'replace', [
+              pad + '/* Релиз android-latest всегда перезаписывается свежей сборкой (см. android.yml). */',
+              pad + 'private const val APK_URL = "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk"',
+          ]))
+          i = find(lines, 'private const val VERSION = "1.2.0"')
+          ops.append((i, 'delete', []))
+
+          apply(MAIN, ops)
+
+          # ── Остальные файлы ──────────────────────────────────────────────
+          def swap(path, pairs):
+              text = pathlib.Path(path).read_text(encoding='utf-8')
+              for old, new in pairs:
+                  if text.count(old) != 1:
+                      sys.exit(f'НЕ НАЙДЕНО уникально в {path}: {old[:100]}')
+                  text = text.replace(old, new)
+              pathlib.Path(path).write_text(text, encoding='utf-8')
+              print('ok', path)
+
+          swap('android/app/build.gradle.kts', [
+              ('versionCode = 4\n        versionName = "1.3.0"',
+               'versionCode = 5\n        versionName = "1.3.1"'),
+          ])
+          swap('.github/workflows/android.yml', [
+              ('tag_name: android-v1.0.0', 'tag_name: android-latest'),
+              ('name: Metrobrowser для Android 1.0.0', 'name: Metrobrowser для Android (последняя сборка)'),
+              ('APK для установки из файла (Android 8.0+).',
+               'Всегда свежий APK для установки из файла (Android 8.0+).'),
+              ('Подпись отладочная — для личной установки этого достаточно.',
+               'Ссылка постоянная: обновление из приложения скачивает именно её.'),
+          ])
+          swap('package.json', [('"version": "1.3.0"', '"version": "1.3.1"')])
+          swap('app/index.html', [('<meta name="version" content="1.3.0">', '<meta name="version" content="1.3.1">')])
+          swap('docs/index.html', [
+              ('<meta property="version" content="1.3.0">', '<meta property="version" content="1.3.1">'),
+              ('releases/download/android-v1.0.0/metrobrowser.apk', 'releases/download/android-latest/metrobrowser.apk'),
+          ])
+          swap('ios/project.yml', [('MARKETING_VERSION: "1.3.0"', 'MARKETING_VERSION: "1.3.1"')])
+          swap('app/js/core.js', [
+              ("MB.APP_VERSION = '1.3.0';", "MB.APP_VERSION = '1.3.1';"),
+              ('releases/download/android-v1.0.0/metrobrowser.apk', 'releases/download/android-latest/metrobrowser.apk'),
+          ])
+          swap('README.md', [
+              ('[Releases → android-v1.0.0](https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk)',
+               '[Releases → android-latest](https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk)'),
+              ('кладёт в релиз `android-v1.0.0`',
+               'кладёт в релиз `android-latest` (постоянная ссылка для обновления из приложения)'),
+          ])
+          PY
+
+      - name: Коммит патча
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/fixup.yml
+          git add -A
+          git commit -m "Android 1.3.1: обновление ставится поверх текущей версии"
+          git push origin HEAD:main
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          yes | "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Сборка APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Переименование
+        run: cp android/app/build/outputs/apk/release/app-release.apk metrobrowser.apk
+
+      - name: Проверка версии APK
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging metrobrowser.apk | head -1
+
+      - name: Публикация android-latest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Metrobrowser для Android (последняя сборка)
+          body: |
+            Всегда свежий APK для установки из файла (Android 8.0+).
+            Ссылка постоянная: обновление из приложения скачивает именно её.
+            Поиск по умолчанию: MetroSearch.
+          files: metrobrowser.apk
+
+      - name: Публикация android-v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.0
+          name: Metrobrowser для Android
+          body: |
+            APK для установки из файла (Android 8.0+).
+            Сюда же смотрит обновление в уже установленных версиях приложения.
+            Поиск по умолчанию: MetroSearch.
+          files: metrobrowser.apk
