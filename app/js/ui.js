@@ -1,5 +1,6 @@
-/* Metrobrowser 1.2 — интерфейс: вкладки и группы, компактное меню,
-   перевод страниц, центр обновления. Работает поверх window.MB. */
+/* Metrobrowser 1.2 — интерфейс: верхняя панель с квадратными вкладками,
+   экран вкладок с группами, полноэкранное меню, панели и перевод.
+   Работает поверх window.MB. */
 
 (function () {
   'use strict';
@@ -11,51 +12,113 @@
   const esc = MB.esc;
   const ui = (MB.ui = MB.ui || {});
 
-  /* ── Вкладки: полоса и мобильная иконка ─────────────────── */
-
   const initial = (tab) => (tab && tab.title ? tab.title.trim().charAt(0).toUpperCase() : 'M') || 'M';
 
-  const faviconMarkup = (tab) =>
-    tab && tab.favicon ? `<img src="${esc(tab.favicon)}" alt="">` : esc(initial(tab));
+  const faviconMarkup = (tab) => (tab && tab.favicon ? `<img src="${esc(tab.favicon)}" alt="">` : esc(initial(tab)));
+
+  const homeGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>';
+
+  /* ── Верхняя панель ────────────────────────────────────── */
 
   ui.renderTabs = () => {
-    if (el.tabs) {
-      el.tabs.innerHTML = '';
+    if (el.tabStrip) {
+      el.tabStrip.innerHTML = '';
       for (const tab of MB.tabs.values()) {
-        const group = MB.groupOf(tab.id);
-        const node = document.createElement('div');
-        node.className = `tab${tab.id === MB.activeId() ? ' is-active' : ''}`;
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = `tabIcon${tab.id === MB.activeId() ? ' is-active' : ''}${tab.private ? ' is-private' : ''}`;
         node.dataset.tabId = String(tab.id);
-        node.style.borderBottom = group ? `2px solid ${group.color}` : '';
-        node.innerHTML = `
-          <span class="tab__favicon">${faviconMarkup(tab)}</span>
-          <span class="tab__title">${esc(tab.title || MB.HOME_TITLE)}</span>
-          ${tab.loading ? '<span class="tab__dot" title="Загружается"></span>' : ''}
-          <button class="tab__close" type="button" aria-label="Закрыть вкладку">✕</button>`;
-        node.addEventListener('click', (event) => {
-          if (event.target.closest('.tab__close')) {
-            event.stopPropagation();
-            MB.closeTab(tab.id);
-            return;
-          }
+        node.title = `${tab.title || MB.HOME_TITLE} — потяните вниз, чтобы закрыть`;
+        node.innerHTML = tab.url ? faviconMarkup(tab) : homeGlyph;
+        if (tab.loading) node.insertAdjacentHTML('beforeend', '<span class="tabIcon__dot"></span>');
+        node.addEventListener('click', () => {
+          if (node.dataset.dragged === '1') return;
           MB.selectTab(tab.id);
         });
         node.addEventListener('auxclick', (event) => {
           if (event.button === 1) MB.closeTab(tab.id);
         });
-        el.tabs.append(node);
+        bindIconDrag(node, tab);
+        el.tabStrip.append(node);
       }
     }
 
+    if (el.tabStrip) el.tabStrip.hidden = MB.tabs.size < 2;
+
     const tab = MB.activeTab();
     const home = tab && !tab.url;
-    if (el.mobileTabIcon) el.mobileTabIcon.innerHTML = home ? '⌂' : faviconMarkup(tab);
-    if (el.mobileTabCount) el.mobileTabCount.textContent = String(MB.tabs.size);
+    if (el.chipIcon) el.chipIcon.innerHTML = home ? homeGlyph : faviconMarkup(tab);
+    if (el.chipTitle) el.chipTitle.textContent = tab?.title || MB.HOME_TITLE;
+    if (el.chipHost) {
+      el.chipHost.textContent = tab?.private
+        ? 'приватная вкладка'
+        : tab?.url
+          ? MB.hostOf(tab.url)
+          : 'Metrobrowser';
+    }
+    if (el.chipCount) el.chipCount.textContent = String(MB.tabs.size);
+    if (el.chipCount) el.chipCount.hidden = MB.tabs.size < 2;
+    el.tabChip?.classList.toggle('is-private', Boolean(tab?.private));
     if (el.tabCount) el.tabCount.textContent = String(MB.tabs.size);
     if (el.dockTabCount) el.dockTabCount.textContent = String(MB.tabs.size);
-    if (el.mobileTitle) el.mobileTitle.textContent = tab?.title || MB.HOME_TITLE;
     document.title = tab?.title ? `${tab.title} — Metrobrowser` : 'Metrobrowser';
     if (el.tabspane && !el.tabspane.hidden) ui.renderTabCards();
+  };
+
+  /* Потянуть квадратную иконку вниз — закрыть вкладку. */
+  const bindIconDrag = (node, tab) => {
+    let startY = 0;
+    let startX = 0;
+    let active = false;
+    let moved = false;
+
+    node.addEventListener('pointerdown', (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      startY = event.clientY;
+      startX = event.clientX;
+      active = true;
+      moved = false;
+      node.dataset.dragged = '0';
+      node.setPointerCapture?.(event.pointerId);
+    });
+
+    node.addEventListener('pointermove', (event) => {
+      if (!active) return;
+      const dy = event.clientY - startY;
+      const dx = event.clientX - startX;
+      if (Math.abs(dy) + Math.abs(dx) < 6) return;
+      moved = true;
+      if (dy > 0 && dy > Math.abs(dx)) {
+        node.dataset.dragged = '1';
+        node.classList.add('is-dragging');
+        node.style.transform = `translateY(${Math.min(dy, 46)}px) scale(${Math.max(0.72, 1 - dy / 220)})`;
+        node.style.opacity = String(Math.max(0.25, 1 - dy / 90));
+      }
+    });
+
+    const finish = (event) => {
+      if (!active) return;
+      active = false;
+      const dy = event.clientY - startY;
+      node.style.transform = '';
+      node.style.opacity = '';
+      node.classList.remove('is-dragging');
+      if (moved && dy > 30) {
+        MB.closeTab(tab.id);
+        MB.toast('Вкладка закрыта');
+      }
+      setTimeout(() => {
+        node.dataset.dragged = '0';
+      }, 30);
+    };
+
+    node.addEventListener('pointerup', finish);
+    node.addEventListener('pointercancel', () => {
+      active = false;
+      node.style.transform = '';
+      node.style.opacity = '';
+      node.classList.remove('is-dragging');
+    });
   };
 
   ui.syncTabUi = () => {
@@ -88,12 +151,198 @@
     }
   };
 
+  /* Переводчик не виден по умолчанию: кнопка появляется только на чужом языке. */
   ui.syncTranslateState = () => {
     const tab = MB.activeTab();
-    const on = Boolean(tab && tab.translated);
-    el.translateSwitch?.classList.toggle('is-on', on);
-    el.translateBtn?.classList.toggle('is-on', on);
-    if (el.translateState) el.translateState.textContent = on ? 'показать оригинал' : 'на русский, в реальном времени';
+    const foreign = Boolean(tab && tab.url && MB.isForeign(tab));
+    const wasHidden = el.translateBtn?.hidden;
+    if (el.translateBtn) {
+      el.translateBtn.hidden = !foreign;
+      el.translateBtn.classList.toggle('is-on', Boolean(tab?.translated));
+      if (foreign && wasHidden) {
+        el.translateBtn.classList.remove('is-shown');
+        void el.translateBtn.offsetWidth;
+        el.translateBtn.classList.add('is-shown');
+      }
+    }
+    if (foreign && tab && !tab.translateHinted) {
+      tab.translateHinted = true;
+      MB.toast(`Страница на ${MB.langName(tab.lang)} языке — кнопка перевода у адреса`);
+    }
+  };
+
+  /* ── Читалка с переводом (браузерная версия) ───────────── */
+
+  let reader = null;
+
+  const stripMarkdown = (value) =>
+    String(value || '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`>]/g, '')
+      .replace(/\n{2,}/g, '\n')
+      .trim();
+
+  const readerBlocks = (raw) => {
+    const body = String(raw || '')
+      .replace(/^Title:[\s\S]*?Markdown Content:/i, '')
+      .replace(/^URL Source:[^\n]*/im, '');
+    return body
+      .split(/\n{2,}/)
+      .flatMap((block) => (block.length > 320 ? block.split(/\n/) : [block]))
+      .map(stripMarkdown)
+      .filter((text) => text.length > 1)
+      .slice(0, 90)
+      .map((text) => ({ text: text.slice(0, 1200), out: '' }));
+  };
+
+  const paintReader = () => {
+    if (!reader || !el.readerBody) return;
+    const top = el.readerBody.scrollTop;
+    el.readerBody.innerHTML = reader.blocks
+      .map((block) => {
+        const text = reader.showOriginal ? block.text : block.out || block.text;
+        return /^#{1,6}\s/.test(block.text)
+          ? `<h3>${esc(text.replace(/^#{1,6}\s*/, ''))}</h3>`
+          : `<p>${esc(text)}</p>`;
+      })
+      .join('');
+    el.readerBody.scrollTop = top;
+    if (el.readerToggle) el.readerToggle.textContent = reader.showOriginal ? 'Перевод' : 'Оригинал';
+  };
+
+  const translateChunk = async (text) => {
+    if (!text.trim()) return '';
+    const url =
+      'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ru&dt=t&q=' + encodeURIComponent(text);
+    try {
+      const response = await fetch(url, { credentials: 'omit' });
+      if (!response.ok) return '';
+      const data = await response.json();
+      return ((data && data[0]) || []).map((part) => (part && part[0]) || '').join('');
+    } catch {
+      return '';
+    }
+  };
+
+  const translateReader = async () => {
+    if (!reader) return;
+    const blocks = reader.blocks;
+    let cursor = 0;
+    let done = 0;
+    const total = blocks.length || 1;
+
+    const worker = async () => {
+      while (cursor < blocks.length && reader) {
+        const index = cursor;
+        cursor += 1;
+        const block = blocks[index];
+        block.out = (await translateChunk(block.text)) || '';
+        done += 1;
+        if (el.readerBar?.firstElementChild) el.readerBar.firstElementChild.style.width = `${Math.round((done / total) * 100)}%`;
+        if (reader && !reader.showOriginal) paintReader();
+      }
+    };
+
+    await Promise.all([worker(), worker(), worker()]);
+    if (!reader) return;
+    if (el.readerBar) el.readerBar.hidden = true;
+    const failed = blocks.every((block) => !block.out);
+    if (failed) MB.toast('Не удалось перевести — показываю оригинал');
+    reader.showOriginal = failed;
+    paintReader();
+  };
+
+  ui.openReaderTranslate = async (tab) => {
+    if (!el.readerPane) return;
+    if (!el.readerPane.hidden) {
+      ui.closeReader();
+      return;
+    }
+    if (!tab || !tab.url) {
+      MB.toast('Сначала откройте страницу');
+      return;
+    }
+    el.readerPane.hidden = false;
+    el.readerTitle.textContent = tab.title || 'Перевод страницы';
+    el.readerHost.textContent = MB.hostOf(tab.url);
+    el.readerBody.innerHTML =
+      '<div class="reader__loading"><i style="width:80%"></i><i></i><i style="width:65%"></i><i></i><i style="width:45%"></i></div>';
+    if (el.readerBar) {
+      el.readerBar.hidden = false;
+      el.readerBar.firstElementChild.style.width = '8%';
+    }
+    tab.translated = true;
+    ui.syncTranslateState();
+
+    try {
+      const response = await fetch(`https://r.jina.ai/${tab.url}`, { headers: { 'x-respond-with': 'text' } });
+      if (!response.ok) throw new Error(`http ${response.status}`);
+      const raw = await response.text();
+      const blocks = readerBlocks(raw);
+      if (!blocks.length) throw new Error('empty');
+      reader = { tab, blocks, showOriginal: false };
+      paintReader();
+      await translateReader();
+    } catch {
+      if (el.readerBar) el.readerBar.hidden = true;
+      el.readerBody.innerHTML = '<p class="reader__note">Не удалось получить текст страницы. Попробуйте другую страницу или откройте её в приложении — там перевод идёт прямо на сайте.</p>';
+      if (reader) reader = null;
+    }
+  };
+
+  ui.translatePage = async (tab) => {
+    if (!tab || !tab.blocks || !tab.node) return;
+    const article = tab.node.querySelector('.pageView__article');
+    if (!article) return;
+
+    if (tab.translated) {
+      tab.translated = false;
+      article.innerHTML = MB.renderMarkdown(tab.blocks.markdown);
+      ui.syncTranslateState();
+      MB.toast('Показан оригинал страницы');
+      return;
+    }
+
+    const lines = tab.blocks.markdown
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !/^(Title|URL Source|Markdown Content|Published Time|Warning):/i.test(line))
+      .slice(0, 80);
+
+    MB.toast('Переводим страницу…');
+    const out = new Array(lines.length);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < lines.length) {
+        const index = cursor;
+        cursor += 1;
+        const clean = lines[index].replace(/^#{1,6}\s*/, '').replace(/^([-*+]|\d+\.)\s+/, '');
+        out[index] = (await translateChunk(clean.slice(0, 1100))) || clean;
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (!tab.node || !tab.blocks) return;
+
+    tab.blocks.translatedMd = out.join('\n\n');
+    tab.translated = true;
+    article.innerHTML = MB.renderMarkdown(tab.blocks.translatedMd);
+    article.querySelectorAll('[data-link]').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        MB.navigate(link.dataset.link);
+      });
+    });
+    ui.syncTranslateState();
+    MB.toast('Страница переведена на русский');
+  };
+
+  ui.closeReader = () => {
+    if (reader?.tab) reader.tab.translated = false;
+    reader = null;
+    if (el.readerPane) el.readerPane.hidden = true;
+    if (el.readerBar) el.readerBar.hidden = true;
+    ui.syncTranslateState();
   };
 
   /* ── Главная страница внутри браузера ──────────────────── */
@@ -118,10 +367,7 @@
     const home = !tab || !tab.url;
     ui.showHome(home);
     if (home) {
-      if (el.omni) {
-        el.omni.value = '';
-        el.omni.placeholder = MB.HOME_TITLE;
-      }
+      if (el.omni) el.omni.value = '';
       ui.postRecents();
     } else if (el.omni) {
       el.omni.value = tab.url;
@@ -130,9 +376,10 @@
     ui.syncTranslateState();
     ui.syncStar();
     ui.renderTabs();
+    MB.detectLang(tab);
   };
 
-  /* ── Карточки вкладок, группы, перетаскивание ──────────── */
+  /* ── Всплывающее меню ──────────────────────────────────── */
 
   const floatingMenu = (anchor, items) => {
     document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
@@ -147,7 +394,7 @@
       .join('');
     document.body.append(menu);
     const box = anchor.getBoundingClientRect();
-    const width = 214;
+    const width = 232;
     const left = Math.min(Math.max(8, box.left), window.innerWidth - width - 8);
     let top = box.bottom + 6;
     if (top + menu.offsetHeight > window.innerHeight - 8) top = Math.max(8, box.top - menu.offsetHeight - 6);
@@ -163,132 +410,250 @@
     return menu;
   };
 
+  ui.closeFloating = () => document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
+
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('.floatMenu') && !event.target.closest('[data-tab-more]')) {
-      document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
+    if (!event.target.closest('.floatMenu') && !event.target.closest('[data-tab-id]') && !event.target.closest('.tabTile')) {
+      ui.closeFloating();
     }
   });
 
   ui.openTabMenu = (tab, anchor) => {
     const group = MB.groupOf(tab.id);
     const others = Array.from(MB.tabs.values()).filter((item) => item.id !== tab.id);
+    const foreign = Boolean(tab.url && MB.isForeign(tab));
     floatingMenu(anchor, [
       { act: 'duplicate', label: 'Дублировать вкладку', run: () => MB.duplicateTab(tab.id) },
       { act: 'copy', label: 'Копировать адрес', run: () => MB.copyAddress(tab.id) },
       { act: 'reload', label: 'Обновить', run: () => tab.view?.reload() },
-      { act: 'translate', label: 'Перевести страницу', run: () => { MB.selectTab(tab.id); MB.toggleTranslate(); } },
-      { act: 'bookmark', label: tab.url && MB.isBookmarked(tab.url) ? 'Убрать из закладок' : 'В закладки', run: () => { MB.selectTab(tab.id); MB.toggleBookmark(); } },
+      ...(foreign
+        ? [{ act: 'translate', label: tab.translated ? 'Показать оригинал' : 'Перевести на русский', run: () => { MB.selectTab(tab.id); MB.toggleTranslate(); } }]
+        : []),
+      { act: 'bookmark', label: tab.url && MB.isBookmarked(tab.url) ? 'Убрать из избранного' : 'В избранное', run: () => { MB.selectTab(tab.id); MB.toggleBookmark(); } },
       { act: 'group', separator: true, label: 'Группы' },
       ...(others.length
-        ? [{ act: 'merge', label: 'Объединить со следующей', run: () => {
-            const target = others[0];
-            MB.groupTabs(tab.id, target.id);
-            ui.renderTabCards();
-            MB.toast(`Группа «${MB.groupOf(tab.id)?.name || 'Вкладки'}»`);
-          } }]
+        ? [{
+            act: 'merge',
+            label: 'Собрать в группу со следующей',
+            run: () => {
+              const target = others[0];
+              MB.groupTabs(tab.id, target.id);
+              ui.renderTabCards();
+              MB.renderTabCounts?.();
+              MB.toast(`Группа «${MB.groupOf(tab.id)?.name || 'Вкладки'}»`);
+            },
+          }]
         : []),
       ...(group ? [{ act: 'ungroup', label: 'Убрать из группы', run: () => { MB.ungroupTab(tab.id); ui.renderTabCards(); } }] : []),
-      { act: 'others', label: 'Закрыть другие вкладки', run: () => {
-        for (const other of Array.from(MB.tabs.values())) if (other.id !== tab.id) MB.closeTab(other.id);
-      } },
+      {
+        act: 'others',
+        label: 'Закрыть другие вкладки',
+        run: () => {
+          for (const other of Array.from(MB.tabs.values())) if (other.id !== tab.id) MB.closeTab(other.id);
+        },
+      },
       { act: 'close', label: 'Закрыть вкладку', danger: true, run: () => MB.closeTab(tab.id) },
     ]);
   };
 
-  let drag = null;
+  /* ── Экран вкладок ─────────────────────────────────────── */
 
-  const cardNode = (tab) => {
-    const card = document.createElement('article');
-    card.className = `tabCard${tab.id === MB.activeId() ? ' is-active' : ''}`;
-    card.tabIndex = 0;
-    card.dataset.tabId = String(tab.id);
-    card.innerHTML = `
-      <div class="tabCard__row">
-        <span class="tabCard__favicon">${faviconMarkup(tab)}</span>
-        <span class="tabCard__main">
-          <span class="tabCard__title">${esc(tab.title || MB.HOME_TITLE)}</span>
-          <span class="tabCard__host">${esc(tab.url ? MB.hostOf(tab.url) : 'главная страница')}${MB.groupOf(tab.id) ? ' · в группе' : ''}</span>
-        </span>
-      </div>
-      <div class="tabCard__actions">
-        <button type="button" data-tab-close="${tab.id}">Закрыть вкладку</button>
-        <button type="button" data-tab-more="${tab.id}" aria-label="Ещё действия">⋮</button>
-      </div>`;
+  ui.expandedGroup = null;
 
-    card.addEventListener('click', (event) => {
-      if (event.target.closest('[data-tab-close]')) {
-        event.stopPropagation();
-        MB.closeTab(tab.id);
-        return;
-      }
-      if (event.target.closest('[data-tab-more]')) {
-        event.stopPropagation();
-        ui.openTabMenu(tab, event.target.closest('[data-tab-more]'));
-        return;
-      }
-      if (drag && drag.moved) return;
-      MB.selectTab(tab.id);
-      ui.closeTabs();
+  const tileArt = (tab) =>
+    tab.favicon ? `<img src="${esc(tab.favicon)}" alt="">` : `<span class="tabTile__letter">${esc(initial(tab))}</span>`;
+
+  const tabTile = (tab) => {
+    const tile = document.createElement('article');
+    tile.className = `tabTile${tab.id === MB.activeId() ? ' is-active' : ''}${tab.private ? ' is-private' : ''}`;
+    tile.dataset.tabId = String(tab.id);
+    tile.tabIndex = 0;
+    tile.innerHTML = `
+      <button class="tabTile__close" type="button" data-tile-close aria-label="Закрыть вкладку">✕</button>
+      <span class="tabTile__title">${tab.private ? '🕶 ' : ''}${esc(tab.title || MB.HOME_TITLE)}</span>
+      <span class="tabTile__art">${tab.url ? tileArt(tab) : homeGlyph}</span>`;
+
+    tile.querySelector('[data-tile-close]').addEventListener('click', (event) => {
+      event.stopPropagation();
+      MB.closeTab(tab.id);
+      ui.renderTabCards();
     });
 
-    card.addEventListener('contextmenu', (event) => {
+    bindTileGesture(tile, tab);
+    return tile;
+  };
+
+  const groupTile = (group) => {
+    const tile = document.createElement('article');
+    tile.className = 'tabTile tabTile--group';
+    tile.dataset.groupId = group.id;
+    tile.tabIndex = 0;
+    const preview = group.tabs
+      .slice(0, 4)
+      .map((id) => MB.tabs.get(id))
+      .filter(Boolean)
+      .map((tab) => `<span>${tab.favicon ? `<img src="${esc(tab.favicon)}" alt="">` : `<b>${esc(initial(tab))}</b>`}</span>`)
+      .join('');
+    tile.innerHTML = `
+      <button class="tabTile__close" type="button" data-group-close aria-label="Закрыть группу">✕</button>
+      <span class="tabTile__title" style="color:${esc(group.color)}">${esc(group.name)}</span>
+      <span class="tabTile__folder">${preview}</span>
+      <span class="tabTile__count">${group.tabs.length}</span>`;
+
+    tile.querySelector('[data-group-close]').addEventListener('click', (event) => {
+      event.stopPropagation();
+      MB.removeGroup(group.id, true);
+      MB.toast('Группа закрыта');
+      ui.renderTabCards();
+    });
+
+    let timer = 0;
+    let longPressed = false;
+    const startHold = () => {
+      longPressed = false;
+      timer = window.setTimeout(() => {
+        longPressed = true;
+        if (navigator.vibrate) navigator.vibrate(10);
+        ui.openGroupMenu(group, tile);
+      }, 1000);
+    };
+    tile.addEventListener('pointerdown', startHold);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) =>
+      tile.addEventListener(type, () => clearTimeout(timer)),
+    );
+    tile.addEventListener('click', () => {
+      if (longPressed) return;
+      ui.expandedGroup = ui.expandedGroup === group.id ? null : group.id;
+      ui.renderTabCards();
+    });
+    tile.addEventListener('contextmenu', (event) => {
       event.preventDefault();
-      ui.openTabMenu(tab, card);
+      ui.openGroupMenu(group, tile);
     });
+    return tile;
+  };
 
-    /* Удержание: палец «поднимает» вкладку. Движение — перетаскивание
-       на другую вкладку (создаёт группу), отпускание без движения — меню. */
-    card.addEventListener('pointerdown', (event) => {
+  ui.openGroupMenu = (group, anchor) => {
+    floatingMenu(anchor, [
+      { act: 'rename', label: 'Переименовать группу', run: () => {
+          const name = window.prompt('Название группы', group.name);
+          if (name) MB.renameGroup(group.id, name);
+          ui.renderTabCards();
+        } },
+      { act: 'duplicate', label: 'Дублировать все вкладки', run: () => {
+          group.tabs.slice().forEach((id) => MB.duplicateTab(id));
+          ui.renderTabCards();
+        } },
+      { act: 'ungroup', label: 'Разгруппировать', run: () => {
+          MB.ungroup(group.id);
+          ui.expandedGroup = null;
+          ui.renderTabCards();
+          MB.toast('Группа разгруппирована');
+        } },
+      { act: 'newtab', label: 'Добавить вкладку в группу', run: () => {
+          const tab = MB.createTab('', { activate: false });
+          MB.groupTabs(tab.id, group.tabs[0]);
+          ui.renderTabCards();
+        } },
+      { act: 'close', label: 'Закрыть группу', danger: true, run: () => {
+          MB.removeGroup(group.id, true);
+          ui.renderTabCards();
+        } },
+    ]);
+  };
+
+  const bindTileGesture = (tile, tab) => {
+    let state = null;
+
+    tile.addEventListener('pointerdown', (event) => {
       if (event.button !== undefined && event.button !== 0) return;
       if (event.target.closest('button')) return;
-      const start = { x: event.clientX, y: event.clientY };
-      drag = { tab, start, moved: false, active: false, target: null, timer: 0, pointerId: event.pointerId };
-      drag.timer = window.setTimeout(() => {
-        if (!drag || drag.tab !== tab) return;
-        drag.active = true;
-        card.classList.add('is-drag');
-        card.setPointerCapture?.(drag.pointerId);
-        if (navigator.vibrate) navigator.vibrate(12);
-        MB.toast('Отпустите — меню, ведите к другой вкладке — группа');
-      }, 340);
+      state = {
+        x: event.clientX,
+        y: event.clientY,
+        moved: false,
+        menu: false,
+        target: null,
+        pointerId: event.pointerId,
+        timer: 0,
+      };
+      state.timer = window.setTimeout(() => {
+        if (!state || state.moved) return;
+        state.menu = true;
+        if (navigator.vibrate) navigator.vibrate(10);
+        ui.openTabMenu(tab, tile);
+      }, 1000);
     });
 
-    card.addEventListener('pointermove', (event) => {
-      if (!drag || drag.tab !== tab || !drag.active) return;
-      const dx = event.clientX - drag.start.x;
-      const dy = event.clientY - drag.start.y;
-      if (Math.abs(dx) + Math.abs(dy) > 8) drag.moved = true;
-      document.querySelectorAll('.tabCard.is-over').forEach((node) => node.classList.remove('is-over'));
-      const under = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('.tabCard');
-      if (under && under !== card) {
+    tile.addEventListener('pointermove', (event) => {
+      if (!state) return;
+      const dx = event.clientX - state.x;
+      const dy = event.clientY - state.y;
+      if (!state.moved && Math.abs(dx) + Math.abs(dy) > 10) {
+        state.moved = true;
+        clearTimeout(state.timer);
+        tile.classList.add('is-drag');
+        try {
+          tile.setPointerCapture(state.pointerId);
+        } catch {
+          /* без захвата */
+        }
+        if (navigator.vibrate) navigator.vibrate(8);
+      }
+      if (!state.moved) return;
+      document.querySelectorAll('.tabTile.is-over').forEach((node) => node.classList.remove('is-over'));
+      const under = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('.tabTile');
+      if (under && under !== tile) {
         under.classList.add('is-over');
-        drag.target = Number(under.dataset.tabId);
+        state.target = under;
       } else {
-        drag.target = null;
+        state.target = null;
       }
     });
 
     const finish = () => {
-      if (!drag || drag.tab !== tab) return;
-      const state = drag;
-      drag = null;
-      clearTimeout(state.timer);
-      card.classList.remove('is-drag');
-      document.querySelectorAll('.tabCard.is-over').forEach((node) => node.classList.remove('is-over'));
-      if (!state.active) return;
-      if (state.target) {
-        const group = MB.groupTabs(tab.id, state.target);
-        ui.renderTabCards();
-        MB.toast(group ? `Группа «${group.name}»` : 'Не удалось объединить');
-      } else if (!state.moved) {
-        ui.openTabMenu(tab, card);
+      if (!state) return;
+      const current = state;
+      state = null;
+      clearTimeout(current.timer);
+      tile.classList.remove('is-drag');
+      document.querySelectorAll('.tabTile.is-over').forEach((node) => node.classList.remove('is-over'));
+      if (current.menu) return;
+      if (current.moved && current.target) {
+        if (current.target.dataset.groupId) {
+          const group = MB.groupById(current.target.dataset.groupId);
+          if (group && group.tabs[0]) {
+            MB.groupTabs(tab.id, group.tabs[0]);
+            MB.toast(`Добавлено в «${group.name}»`);
+            ui.renderTabCards();
+          }
+          return;
+        }
+        const targetId = Number(current.target.dataset.tabId);
+        if (targetId && targetId !== tab.id) {
+          const group = MB.groupTabs(tab.id, targetId);
+          ui.renderTabCards();
+          MB.toast(group ? `Группа «${group.name}»` : 'Не удалось объединить');
+        }
+        return;
       }
+      if (current.moved) return;
+      MB.selectTab(tab.id);
+      ui.closeTabs();
     };
 
-    card.addEventListener('pointerup', finish);
-    card.addEventListener('pointercancel', finish);
+    tile.addEventListener('pointerup', finish);
+    tile.addEventListener('pointercancel', () => {
+      if (!state) return;
+      clearTimeout(state.timer);
+      state = null;
+      tile.classList.remove('is-drag');
+    });
 
-    return card;
+    tile.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      ui.openTabMenu(tab, tile);
+    });
   };
 
   ui.renderTabCards = () => {
@@ -297,54 +662,62 @@
     const inGroup = new Set();
     MB.groups.forEach((group) => group.tabs.forEach((id) => inGroup.add(id)));
 
+    const expanded = ui.expandedGroup ? MB.groupById(ui.expandedGroup) : null;
+    if (expanded) {
+      const bar = document.createElement('div');
+      bar.className = 'groupBar';
+      bar.innerHTML = `
+        <b><span style="color:${esc(expanded.color)}">●</span> ${esc(expanded.name)}</b>
+        <button type="button" data-group-rename>Переименовать</button>
+        <button type="button" data-group-ungroup>Разгруппировать</button>
+        <button type="button" data-group-back>Все вкладки</button>`;
+      bar.querySelector('[data-group-rename]').addEventListener('click', (event) => {
+        event.stopPropagation();
+        const name = window.prompt('Название группы', expanded.name);
+        if (name) MB.renameGroup(expanded.id, name);
+        ui.renderTabCards();
+      });
+      bar.querySelector('[data-group-ungroup]').addEventListener('click', () => {
+        MB.ungroup(expanded.id);
+        ui.expandedGroup = null;
+        ui.renderTabCards();
+        MB.toast('Группа разгруппирована');
+      });
+      bar.querySelector('[data-group-back]').addEventListener('click', () => {
+        ui.expandedGroup = null;
+        ui.renderTabCards();
+      });
+      el.tabCards.append(bar);
+      for (const id of expanded.tabs) {
+        const tab = MB.tabs.get(id);
+        if (tab) el.tabCards.append(tabTile(tab));
+      }
+      return;
+    }
+
     for (const tab of MB.tabs.values()) {
       if (inGroup.has(tab.id)) continue;
-      el.tabCards.append(cardNode(tab));
+      el.tabCards.append(tabTile(tab));
     }
 
     for (const group of MB.groups) {
-      const section = document.createElement('section');
-      section.className = 'tabGroup';
-      section.dataset.group = group.id;
-
-      const head = document.createElement('div');
-      head.className = 'tabGroup__head';
-      head.innerHTML = `
-        <span class="tabGroup__dot" style="background:${esc(group.color)}"></span>
-        <span class="tabGroup__name"><input value="${esc(group.name)}" maxlength="40" aria-label="Название группы"></span>
-        <div class="tabGroup__tools">
-          <button type="button" data-group-close="${group.id}">Закрыть группу</button>
-        </div>`;
-      head.querySelector('input').addEventListener('change', (event) => {
-        MB.renameGroup(group.id, event.target.value);
-      });
-      head.querySelector('[data-group-close]').addEventListener('click', () => {
-        MB.removeGroup(group.id, true);
-        ui.renderTabCards();
-        MB.toast('Группа закрыта');
-      });
-      section.append(head);
-
-      for (const id of group.tabs) {
-        const tab = MB.tabs.get(id);
-        if (tab) section.append(cardNode(tab));
-      }
-      el.tabCards.append(section);
+      el.tabCards.append(groupTile(group));
     }
   };
 
   ui.openTabs = () => {
     if (!el.tabspane) return;
+    ui.expandedGroup = null;
     el.tabspane.hidden = false;
     ui.renderTabCards();
   };
 
   ui.closeTabs = () => {
     if (el.tabspane) el.tabspane.hidden = true;
-    document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
+    ui.closeFloating();
   };
 
-  /* ── Компактное меню «три точки» ───────────────────────── */
+  /* ── Полноэкранное меню ────────────────────────────────── */
 
   let menuOpen = false;
 
@@ -355,9 +728,10 @@
     menuOpen = true;
     el.menuSheet.hidden = false;
     el.menu?.setAttribute('aria-expanded', 'true');
-    el.menuPanel.classList.remove('is-view', 'is-closing');
-    if (el.menuView) el.menuView.hidden = true;
-    ui.syncMenuState();
+    el.menuPanel.classList.remove('is-closing');
+    if (el.menuHint) el.menuHint.textContent = MB.activeTab()?.url
+      ? `Текущая страница: ${MB.hostOf(MB.activeTab().url)}`
+      : 'Нажмите вне меню — закроется';
   };
 
   ui.closeMenu = () => {
@@ -368,54 +742,59 @@
     setTimeout(() => {
       if (menuOpen) return;
       el.menuSheet.hidden = true;
-      el.menuPanel.classList.remove('is-closing', 'is-view');
-      if (el.menuView) el.menuView.hidden = true;
-    }, 170);
+      el.menuPanel.classList.remove('is-closing');
+    }, 210);
   };
 
   ui.toggleMenu = () => (menuOpen ? ui.closeMenu() : ui.openMenu());
 
-  ui.syncMenuState = () => {
-    if (el.dockVersion) el.dockVersion.textContent = '1.2';
-    el.themeSeg?.querySelectorAll('[data-theme-set]').forEach((button) => {
-      button.classList.toggle('is-active', button.dataset.themeSet === MB.settings.theme);
-    });
-    MB.updateZoomLabel();
-    ui.syncTranslateState();
+  /* ── Панели ────────────────────────────────────────────── */
+
+  let currentPanel = null;
+
+  const PANEL_TITLES = {
+    bookmarks: 'Избранное',
+    history: 'Журнал',
+    downloads: 'Загрузки',
+    settings: 'Параметры',
+    fontsize: 'Размер текста',
+    clear: 'Удалить данные',
+    extensions: 'Расширения',
+    keys: 'Горячие клавиши',
+    privacy: 'Конфиденциальность',
+    start: 'Стартовая страница',
   };
 
-  /* ── Разделы внутри меню ───────────────────────────────── */
-
-  const menuAction = (label, onClick) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    el.menuViewTools.append(button);
-    button.addEventListener('click', onClick);
+  ui.openPanel = (name) => {
+    if (!el.panelDialog) return;
+    currentPanel = name;
+    el.panelTitle.textContent = PANEL_TITLES[name] || 'Панель';
+    el.panelBody.innerHTML = '';
+    if (!el.panelDialog.open) el.panelDialog.showModal();
+    renderPanel(name);
   };
 
-  ui.menuView = (name) => {
-    if (!el.menuView) return;
-    if (!name) {
-      el.menuPanel.classList.remove('is-view');
-      el.menuView.hidden = true;
-      el.menuViewTools.innerHTML = '';
-      el.menuViewBody.innerHTML = '';
-      return;
-    }
-    el.menuPanel.classList.add('is-view');
-    el.menuView.hidden = false;
-    el.menuViewTools.innerHTML = '';
-    el.menuViewBody.innerHTML = '';
-    const titles = {
-      history: 'История',
-      bookmarks: 'Закладки',
-      downloads: 'Загрузки',
-    };
-    el.menuViewTitle.textContent = titles[name] || 'Metrobrowser';
-    if (name === 'history') renderHistory();
-    else if (name === 'bookmarks') renderBookmarks();
-    else renderDownloads();
+  ui.closePanel = () => {
+    currentPanel = null;
+    if (el.panelDialog?.open) el.panelDialog.close();
+  };
+
+  const renderPanel = (name) => {
+    if (!el.panelBody) return;
+    if (name === 'bookmarks') renderBookmarks();
+    else if (name === 'history') renderHistory();
+    else if (name === 'downloads') renderDownloads();
+    else if (name === 'settings') renderSettings();
+    else if (name === 'fontsize') renderFontSize();
+    else if (name === 'clear') renderClearData();
+    else if (name === 'extensions') renderExtensions();
+    else if (name === 'keys') renderKeys();
+    else if (name === 'privacy') renderPrivacy();
+    else if (name === 'start') renderStart();
+  };
+
+  ui.refreshPanel = () => {
+    if (currentPanel) renderPanel(currentPanel);
   };
 
   const listItem = (item, onOpen, onDelete) => {
@@ -426,7 +805,7 @@
     open.className = 'dockItem__open';
     open.innerHTML = `
       <span class="dockItem__icon">${esc((item.title || MB.hostOf(item.url)).trim().charAt(0).toUpperCase() || '•')}</span>
-      <span class="dockItem__main"><b>${esc(item.title || item.url)}</b><small>${esc(item.url)}</small></span>`;
+      <span class="dockItem__main"><b>${esc(item.title || item.url)}</b><small>${esc(MB.hostOf(item.url))}</small></span>`;
     open.addEventListener('click', onOpen);
     row.append(open);
     if (onDelete) {
@@ -442,46 +821,60 @@
   };
 
   const renderHistory = () => {
-    menuAction('Очистить', () => {
+    const tools = document.createElement('div');
+    tools.className = 'panelTools';
+    tools.innerHTML = '<button type="button" data-tool="clear-history" class="is-danger">Очистить журнал</button>';
+    el.panelBody.append(tools);
+    tools.querySelector('[data-tool="clear-history"]').addEventListener('click', () => {
       MB.setHistory([]);
-      renderHistory();
+      renderHistoryRefresh();
     });
+
     if (!MB.history.length) {
-      el.menuViewBody.innerHTML = '<p class="dockEmpty">Пока пусто. Всё, что вы открываете, появится здесь.</p>';
+      el.panelBody.insertAdjacentHTML('beforeend', '<p class="dockEmpty">Пока пусто. Всё, что вы открываете, появится здесь.</p>');
       return;
     }
+    const list = document.createElement('div');
+    list.className = 'panelList';
     for (const item of MB.history.slice(0, 200)) {
-      el.menuViewBody.append(
+      list.append(
         listItem(
           item,
           () => {
             MB.navigate(item.url);
-            ui.closeMenu();
+            ui.closePanel();
           },
           () => {
             MB.setHistory(MB.history.filter((row) => row.url !== item.url));
-            renderHistory();
+            renderHistoryRefresh();
           },
         ),
       );
     }
+    el.panelBody.append(list);
+  };
+
+  const renderHistoryRefresh = () => {
+    el.panelBody.innerHTML = '';
+    renderHistory();
   };
 
   const renderBookmarks = () => {
     if (!MB.bookmarks.length) {
-      el.menuViewBody.innerHTML = '<p class="dockEmpty">Закладок нет. Нажмите звезду в адресной строке или Ctrl+D.</p>';
+      el.panelBody.innerHTML = '<p class="dockEmpty">Избранного нет. Нажмите звезду у адреса или «Добавьте в избранное».</p>';
       return;
     }
     for (const item of MB.bookmarks) {
-      el.menuViewBody.append(
+      el.panelBody.append(
         listItem(
           item,
           () => {
             MB.navigate(item.url);
-            ui.closeMenu();
+            ui.closePanel();
           },
           () => {
             MB.setBookmarks(MB.bookmarks.filter((row) => row.url !== item.url));
+            el.panelBody.innerHTML = '';
             renderBookmarks();
           },
         ),
@@ -490,24 +883,245 @@
   };
 
   const renderDownloads = () => {
-    menuAction('Открыть папку', () => window.metrobrowser?.openDownloads?.());
+    const tools = document.createElement('div');
+    tools.className = 'panelTools';
+    tools.innerHTML = window.metrobrowser?.openDownloads
+      ? '<button type="button" data-tool="open-folder">Открыть папку загрузок</button>'
+      : '';
+    if (tools.innerHTML) el.panelBody.append(tools);
+    tools.querySelector('[data-tool="open-folder"]')?.addEventListener('click', () => window.metrobrowser?.openDownloads?.());
+
     if (!MB.downloads.length) {
-      el.menuViewBody.innerHTML = '<p class="dockEmpty">Файлы, которые вы скачаете, появятся здесь.</p>';
+      el.panelBody.insertAdjacentHTML(
+        'beforeend',
+        '<p class="dockEmpty">Файлы, которые вы скачаете, появятся здесь: имя, прогресс и кнопка «Открыть».</p>',
+      );
       return;
     }
     for (const item of MB.downloads.slice(0, 100)) {
-      const state =
-        item.state === 'done' ? 'скачано' : item.state === 'progress' ? `${Math.round((item.percent || 0) * 100)}%` : 'ошибка';
-      const row = document.createElement('div');
-      row.className = 'dockItem';
-      row.innerHTML = `<span class="dockItem__icon">↓</span>
-        <span class="dockItem__main"><b>${esc(item.name || item.url)}</b><small>${esc(item.path || item.url)} · ${state}</small></span>`;
-      el.menuViewBody.append(row);
+      const percent = Math.round((item.percent || (item.state === 'done' ? 1 : 0)) * 100);
+      const state = item.state === 'done' ? 'скачано' : item.state === 'progress' ? `${percent}%` : 'ошибка';
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'dlRow';
+      row.innerHTML = `
+        <span class="dlRow__top"><b>${esc(item.name || item.url)}</b><small>${esc(state)}</small></span>
+        <span class="dlRow__bar"><i style="width:${percent}%"></i></span>
+        <span class="dlRow__path">${esc(item.path || item.url || '')}</span>`;
+      row.addEventListener('click', () => MB.openDownload(item));
+      el.panelBody.append(row);
     }
   };
 
   ui.refreshDownloads = () => {
-    if (menuOpen && el.menuView && !el.menuView.hidden && el.menuViewTitle.textContent === 'Загрузки') renderDownloads();
+    if (currentPanel === 'downloads') {
+      el.panelBody.innerHTML = '';
+      renderDownloads();
+    }
+  };
+
+  const themeSeg = () => `
+    <div class="seg" data-theme-seg>
+      <button type="button" data-theme-set="light" class="${MB.settings.theme === 'light' ? 'is-active' : ''}">Светлая</button>
+      <button type="button" data-theme-set="dark" class="${MB.settings.theme === 'dark' ? 'is-active' : ''}">Тёмная</button>
+      <button type="button" data-theme-set="system" class="${MB.settings.theme === 'system' ? 'is-active' : ''}">Система</button>
+    </div>`;
+
+  const switchRow = (label, hint, key, checked) => `
+    <label class="setRow">
+      <span class="setRow__label"><b>${label}</b><small>${hint}</small></span>
+      <span class="switch"><input type="checkbox" data-toggle="${key}"${checked ? ' checked' : ''}><i></i></span>
+    </label>`;
+
+  const renderSettings = () => {
+    el.panelBody.innerHTML = `
+      <div class="settingsGroup">
+        <h3>Оформление</h3>
+        <div class="setRow setRow--col"><span class="setRow__label"><b>Тема</b><small>светлая, тёмная или как в системе</small></span>${themeSeg()}</div>
+        ${switchRow('Жидкое стекло', 'полупрозрачные панели и жидкие рамки', 'glass', MB.settings.glass)}
+        ${switchRow('Анимации', 'плавные переходы и появление панелей', 'animations', MB.settings.animations)}
+      </div>
+      <div class="settingsGroup">
+        <h3>Браузер</h3>
+        <div class="setRow"><span class="setRow__label"><b>Поисковая система</b><small>по умолчанию для адресной строки</small></span>
+          <select data-engine>
+            ${Object.entries(MB.ENGINES).map(([key, eng]) => `<option value="${key}"${MB.settings.engine === key ? ' selected' : ''}>${esc(eng.name)}</option>`).join('')}
+          </select>
+        </div>
+        <button class="setRow" type="button" data-open-panel="fontsize">
+          <span class="setRow__label"><b>Размер текста</b><small>крупнее или мельче для сайтов</small></span>
+          <span class="setRow__value">${MB.textScaleLabel()}</span>
+        </button>
+        ${switchRow('Полная версия сайта', 'широкая страница, уменьшенная до экрана', 'desktop', Boolean(MB.activeTab()?.desktop))}
+        ${switchRow('Панель избранного', 'показывать под адресной строкой', 'bookmarkBar', MB.settings.showBookmarkBar)}
+        ${switchRow('Сохранять вкладки', 'открывать их после запуска', 'session', MB.settings.saveSession)}
+      </div>
+      <div class="settingsGroup">
+        <h3>Данные</h3>
+        <button class="setRow" type="button" data-open-panel="bookmarks"><span class="setRow__label"><b>Избранное</b><small>сохранённые страницы</small></span><span class="setRow__value">${MB.bookmarks.length}</span></button>
+        <button class="setRow" type="button" data-open-panel="history"><span class="setRow__label"><b>Журнал</b><small>посещённые страницы</small></span><span class="setRow__value">${MB.history.length}</span></button>
+        <button class="setRow" type="button" data-open-panel="downloads"><span class="setRow__label"><b>Загрузки</b><small>файлы и их прогресс</small></span><span class="setRow__value">${MB.downloads.length}</span></button>
+        <button class="setRow" type="button" data-open-panel="clear"><span class="setRow__label"><b>Удалить данные</b><small>за час, сутки, неделю или всё время</small></span><span class="setRow__value">›</span></button>
+      </div>
+      <div class="settingsGroup">
+        <h3>Ещё</h3>
+        <button class="setRow" type="button" data-open-panel="start"><span class="setRow__label"><b>Стартовая страница</b><small>обои, виджеты, жидкое стекло</small></span></button>
+        <button class="setRow" type="button" data-open-panel="privacy"><span class="setRow__label"><b>Конфиденциальность</b><small>InPrivate и очистка</small></span></button>
+        <button class="setRow" type="button" data-open-panel="keys"><span class="setRow__label"><b>Горячие клавиши</b><small>всё с клавиатуры</small></span></button>
+        <button class="setRow" type="button" data-open-panel="extensions"><span class="setRow__label"><b>Расширения</b><small>скоро</small></span></button>
+        <button class="setRow" type="button" data-update><span class="setRow__label"><b>Центр обновления</b><small>проверить новую версию</small></span></button>
+        <button class="setRow" type="button" data-about><span class="setRow__label"><b>О браузере</b><small>версия ${esc(MB.APP_VERSION)}</small></span></button>
+      </div>`;
+  };
+
+  const renderFontSize = () => {
+    const value = MB.settings.textScale;
+    el.panelBody.innerHTML = `
+      <p class="sheet__text">Размер текста применяется к открытым сайтам. Изображения и кнопки масштабируются вместе с текстом.</p>
+      <div class="fontPreview"><b style="font-size:${15 * value}px">Metrobrowser</b><p style="font-size:${13 * value}px">Так текст будет выглядеть на страницах: спокойно, крупно и без прыжков.</p></div>
+      <div class="fontStepper">
+        <button type="button" data-font="-">A−</button>
+        <output data-font-label>${MB.textScaleLabel()}</output>
+        <button type="button" data-font="+">A+</button>
+      </div>
+      <div class="rangeRow"><input type="range" min="80" max="160" step="5" value="${Math.round(value * 100)}" data-font-range><span>${MB.textScaleLabel()}</span></div>
+      <button class="primaryBtn" type="button" data-font-reset>Сбросить 100%</button>`;
+
+    const apply = (scale) => {
+      MB.settings.textScale = Math.min(1.6, Math.max(0.8, Math.round(scale * 100) / 100));
+      MB.saveSettings();
+      MB.applyTextScale();
+      renderPanel('fontsize');
+    };
+
+    el.panelBody.querySelectorAll('[data-font]').forEach((button) =>
+      button.addEventListener('click', () => apply(value + (button.dataset.font === '+' ? 0.05 : -0.05))),
+    );
+    el.panelBody.querySelector('[data-font-range]')?.addEventListener('change', (event) => apply(Number(event.target.value) / 100));
+    el.panelBody.querySelector('[data-font-reset]')?.addEventListener('click', () => apply(1));
+  };
+
+  let clearPeriod = 0;
+  const CLEAR_PERIODS = [
+    { ms: 0, label: 'Час' },
+    { ms: 24 * 3600 * 1000, label: '24 часа' },
+    { ms: 7 * 24 * 3600 * 1000, label: '7 дней' },
+    { ms: 28 * 24 * 3600 * 1000, label: '4 недели' },
+    { ms: -1, label: 'Всё время' },
+  ];
+
+  const renderClearData = () => {
+    const counts = MB.dataCounts();
+    el.panelBody.innerHTML = `
+      <p class="sheet__text">Выберите срок. Будут удалены записи только за этот период — остальное останется на месте.</p>
+      <div class="filterRow" data-period-row>
+        ${CLEAR_PERIODS.map((p, i) => `<button type="button" data-period="${i}" class="${i === clearPeriod ? 'is-active' : ''}">${p.label}</button>`).join('')}
+      </div>
+      <label class="setRow"><span class="setRow__label"><b>Журнал</b><small>${counts.history} записей</small></span><span class="switch"><input type="checkbox" data-part="history" checked><i></i></span></label>
+      <label class="setRow"><span class="setRow__label"><b>Кэш адресов</b><small>${counts.cache} адресов в подсказках</small></span><span class="switch"><input type="checkbox" data-part="cache" checked><i></i></span></label>
+      <label class="setRow"><span class="setRow__label"><b>Загрузки</b><small>${counts.downloads} в списке (файлы на диске остаются)</small></span><span class="switch"><input type="checkbox" data-part="downloads"><i></i></span></label>
+      <label class="setRow"><span class="setRow__label"><b>Избранное</b><small>${counts.bookmarks} страниц</small></span><span class="switch"><input type="checkbox" data-part="bookmarks"><i></i></span></label>
+      <button class="dangerBtn" type="button" data-clear-run>Удалить выбранное</button>
+      <button class="setRow" type="button" data-clear-all><span class="setRow__label"><b>Удалить всё сразу</b><small>журнал, кэш адресов, сессия и список загрузок</small></span><span class="setRow__value">›</span></button>`;
+
+    el.panelBody.querySelectorAll('[data-period]').forEach((button) =>
+      button.addEventListener('click', () => {
+        clearPeriod = Number(button.dataset.period);
+        el.panelBody.querySelectorAll('[data-period]').forEach((node) => node.classList.toggle('is-active', node === button));
+      }),
+    );
+
+    el.panelBody.querySelector('[data-clear-run]')?.addEventListener('click', () => {
+      const period = CLEAR_PERIODS[clearPeriod];
+      const cutoff = period.ms === -1 ? Number.MAX_SAFE_INTEGER : Date.now() - period.ms;
+      const parts = {};
+      el.panelBody.querySelectorAll('[data-part]').forEach((input) => {
+        parts[input.dataset.part] = input.checked;
+      });
+      if (!Object.values(parts).some(Boolean)) {
+        MB.toast('Отметьте, что удалить');
+        return;
+      }
+      MB.clearData(cutoff, parts);
+      MB.toast(`Удалено за период «${period.label}»`);
+      renderPanel('clear');
+    });
+
+    el.panelBody.querySelector('[data-clear-all]')?.addEventListener('click', () => {
+      MB.clearSiteData();
+      renderPanel('clear');
+    });
+  };
+
+  const renderExtensions = () => {
+    el.panelBody.innerHTML = `
+      <div class="aboutHero">
+        <span class="menu__ico menu__ico--blue" style="width:56px;height:56px;border-radius:18px">
+          <svg viewBox="0 0 24 24" aria-hidden="true" style="width:30px;height:30px"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </span>
+        <b>Расширения скоро</b>
+        <span>Каталог, установка в один тап и управление разрешениями — в следующем обновлении.</span>
+      </div>
+      <p class="sheet__text">Пока расширения не поддерживаются: браузер специально остаётся лёгким и без фоновых скриптов.</p>`;
+  };
+
+  const renderPrivacy = () => {
+    el.panelBody.innerHTML = `
+      <div class="settingsGroup">
+        <h3>Приватность</h3>
+        <p class="sheet__text">Metrobrowser не отправляет статистику и не создаёт аккаунтов. Журнал, избранное и настройки лежат только на устройстве.</p>
+        <button class="setRow" type="button" data-private><span class="setRow__label"><b>Новая вкладка InPrivate</b><small>без записи в журнал и кэш адресов</small></span><span class="setRow__value">›</span></button>
+        <button class="setRow" type="button" data-open-panel="clear"><span class="setRow__label"><b>Удалить данные</b><small>выбрать срок и разделы</small></span><span class="setRow__value">›</span></button>
+      </div>`;
+    el.panelBody.querySelector('[data-private]')?.addEventListener('click', () => {
+      MB.createPrivateTab();
+      ui.closePanel();
+      ui.closeMenu();
+    });
+  };
+
+  const renderStart = () => {
+    el.panelBody.innerHTML = `
+      <p class="sheet__text">Обои, виджеты, жидкое стекло и закреплённые страницы настраиваются на самой главной — кнопка с ползунками в правом верхнем углу.</p>
+      <div class="settingsGroup">
+        <button class="setRow" type="button" data-goto-home><span class="setRow__label"><b>Открыть главную</b><small>поиск, разделы и закреплённые</small></span><span class="setRow__value">›</span></button>
+        <button class="setRow" type="button" data-home-settings><span class="setRow__label"><b>Настроить главную</b><small>открыть её настройки</small></span><span class="setRow__value">›</span></button>
+      </div>`;
+    el.panelBody.querySelector('[data-goto-home]')?.addEventListener('click', () => {
+      MB.openHome();
+      ui.closePanel();
+      ui.closeMenu();
+    });
+    el.panelBody.querySelector('[data-home-settings]')?.addEventListener('click', () => {
+      MB.openHome();
+      ui.closePanel();
+      ui.closeMenu();
+      const frame = el.homeFrame;
+      try {
+        frame.contentDocument?.getElementById('settingsBtn')?.click();
+      } catch {
+        MB.toast('Откройте настройки кнопкой на главной');
+      }
+    });
+  };
+
+  const renderKeys = () => {
+    const rows = [
+      ['Ctrl + T', 'новая вкладка'],
+      ['Ctrl + W', 'закрыть вкладку'],
+      ['Ctrl + L', 'адресная строка'],
+      ['Ctrl + D', 'в избранное'],
+      ['Ctrl + F', 'поиск по странице'],
+      ['Ctrl + Shift + T', 'экран вкладок'],
+      ['Ctrl + H', 'журнал'],
+      ['Ctrl + J', 'загрузки'],
+      ['Ctrl + U', 'центр обновления'],
+      ['Ctrl + + / −', 'масштаб страницы'],
+      ['Alt + ← / →', 'назад и вперёд'],
+    ];
+    el.panelBody.innerHTML = `<div class="aboutRows">${rows
+      .map(([key, what]) => `<div class="aboutRow"><span>${what}</span><b>${esc(key)}</b></div>`)
+      .join('')}</div>`;
   };
 
   /* ── Центр обновления ──────────────────────────────────── */
@@ -515,26 +1129,24 @@
   ui.openUpdateCenter = async () => {
     if (!el.updateDialog) return;
     if (!el.updateDialog.open) el.updateDialog.showModal();
-    el.updateBody.innerHTML = '<p class="sheet__text">Проверяем новую версию на GitHub…</p>';
+    el.updateBody.innerHTML = '<p class="sheet__text">Проверяем новую версию…</p>';
     const result = await MB.checkUpdate();
 
     if (!result.ok) {
       el.updateBody.innerHTML = `
-        <p class="sheet__text">Не удалось проверить обновления — нет связи с GitHub. Установленная версия: <b>${esc(result.current)}</b>.</p>
+        <p class="sheet__text">Не удалось проверить обновления — нет связи с сервером версий. Установленная версия: <b>${esc(result.current)}</b>.</p>
         <div class="updateActions">
           <button class="primary" type="button" data-update-retry>Проверить снова</button>
-          <button class="secondary" type="button" data-open-external="${MB.UPDATE_PAGE}">Открыть релизы на GitHub</button>
+          <button class="secondary" type="button" data-update-page>Открыть страницу загрузок</button>
         </div>`;
     } else if (!result.hasUpdate) {
       el.updateBody.innerHTML = `
         <div class="sheet__versions">
           <div>Установлено: <b>${esc(result.current)}</b></div>
-          <div>На GitHub: <b>${esc(result.latest)}</b></div>
+          <div>Последняя версия: <b>${esc(result.latest)}</b></div>
         </div>
         <p class="sheet__text">У вас самая новая версия. Обновление не нужно.</p>
-        <div class="updateActions">
-          <button class="secondary" type="button" data-update-retry>Проверить снова</button>
-        </div>`;
+        <div class="updateActions"><button class="secondary" type="button" data-update-retry>Проверить снова</button></div>`;
     } else {
       el.updateBody.innerHTML = `
         <div class="sheet__versions">
@@ -544,27 +1156,19 @@
         <p class="sheet__text">Обновление ставится поверх текущей версии — удалять приложение не нужно.</p>
         <div class="updateActions">
           <button class="primary" type="button" data-update-install>Обновиться до ${esc(result.latest)}</button>
-          <button class="secondary" type="button" data-open-external="${MB.UPDATE_PAGE}">Все релизы</button>
+          <button class="secondary" type="button" data-update-page>Все версии</button>
         </div>`;
     }
 
-    if (result.ok && result.hasUpdate) {
-      if (el.updateBadge) el.updateBadge.hidden = false;
-      if (el.updateState) el.updateState.textContent = `доступна версия ${result.latest}`;
-      if (el.menuDot) el.menuDot.hidden = false;
-    }
+    if (result.ok && result.hasUpdate && el.menuDot) el.menuDot.hidden = false;
   };
 
   ui.checkUpdateQuietly = async () => {
     const result = await MB.checkUpdate();
-    if (result.ok && result.hasUpdate) {
-      if (el.updateBadge) el.updateBadge.hidden = false;
-      if (el.updateState) el.updateState.textContent = `доступна версия ${result.latest}`;
-      if (el.menuDot) el.menuDot.hidden = false;
-    }
+    if (result.ok && result.hasUpdate && el.menuDot) el.menuDot.hidden = false;
   };
 
-  /* ── Закладки под адресной строкой ─────────────────────── */
+  /* ── Избранное под адресной строкой ────────────────────── */
 
   ui.renderBookmarksBar = () => {
     if (!el.bookmarksBar) return;
@@ -589,7 +1193,7 @@
     const on = Boolean(tab && tab.url && MB.isBookmarked(tab.url));
     if (!el.star) return;
     el.star.style.color = on ? 'var(--amber)' : '';
-    el.star.title = on ? 'Убрать из закладок (Ctrl+D)' : 'В закладки (Ctrl+D)';
+    el.star.title = on ? 'Убрать из избранного (Ctrl+D)' : 'В избранное (Ctrl+D)';
     el.star.querySelector('path')?.setAttribute('fill', on ? 'currentColor' : 'none');
   };
 
@@ -615,6 +1219,10 @@
   const findInPage = (backwards) => {
     const tab = MB.activeTab();
     if (!tab?.view) return;
+    if (!MB.IS_APP) {
+      MB.toast('Поиск по странице работает в приложении');
+      return;
+    }
     const text = el.findInput.value;
     if (!text) {
       tab.view.stopFindInPage('clearSelection');
@@ -625,11 +1233,55 @@
     tab.findMatch = text;
   };
 
+  /* ── Действия меню ─────────────────────────────────────── */
+
+  const menuAction = (action) => {
+    if (!action) return;
+    if (action === 'bookmarks' || action === 'history' || action === 'downloads' || action === 'settings' || action === 'fontsize') {
+      ui.closeMenu();
+      ui.openPanel(action);
+      return;
+    }
+    if (action === 'home') {
+      ui.closeMenu();
+      MB.openHome();
+      return;
+    }
+    if (action === 'incognito') {
+      ui.closeMenu();
+      MB.createPrivateTab();
+      return;
+    }
+    if (action === 'bookmarkAdd') {
+      ui.closeMenu();
+      MB.toggleBookmark();
+      return;
+    }
+    if (action === 'desktop') {
+      ui.closeMenu();
+      MB.toggleDesktopSite();
+      return;
+    }
+    if (action === 'clear') {
+      ui.closeMenu();
+      ui.openPanel('clear');
+      return;
+    }
+    if (action === 'extensions') {
+      ui.closeMenu();
+      ui.openPanel('extensions');
+      return;
+    }
+    if (action === 'share') {
+      ui.closeMenu();
+      MB.share();
+    }
+  };
+
   /* ── События ───────────────────────────────────────────── */
 
   function bindUi() {
     el.newTab?.addEventListener('click', () => MB.createTab('', { activate: true }));
-    el.desktopNewTab?.addEventListener('click', () => MB.createTab('', { activate: true }));
     el.dockNew?.addEventListener('click', () => MB.createTab('', { activate: true }));
     el.tabsNew?.addEventListener('click', () => {
       MB.createTab('', { activate: true });
@@ -640,12 +1292,8 @@
       ui.closeTabs();
       MB.toast('Все вкладки закрыты');
     });
-    el.tabsOverview?.addEventListener('click', ui.openTabs);
     el.dockTabs?.addEventListener('click', ui.openTabs);
-    el.mobileTab?.addEventListener('click', () => {
-      if (mobileDrag.moved) return;
-      ui.openTabs();
-    });
+    el.tabChip?.addEventListener('click', ui.openTabs);
 
     el.back?.addEventListener('click', () => MB.activeTab()?.view?.goBack());
     el.forward?.addEventListener('click', () => MB.activeTab()?.view?.goForward());
@@ -663,6 +1311,13 @@
     el.home?.addEventListener('click', () => MB.openHome());
     el.star?.addEventListener('click', () => MB.toggleBookmark());
     el.translateBtn?.addEventListener('click', () => MB.toggleTranslate());
+    el.readerClose?.addEventListener('click', () => ui.closeReader());
+    el.readerBack?.addEventListener('click', () => ui.closeReader());
+    el.readerToggle?.addEventListener('click', () => {
+      if (!reader) return;
+      reader.showOriginal = !reader.showOriginal;
+      paintReader();
+    });
 
     el.menu?.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -674,73 +1329,108 @@
         ui.closeMenu();
         return;
       }
-      const quick = event.target.closest('[data-menu]');
-      if (quick) {
-        const action = quick.dataset.menu;
-        if (action === 'newtab') {
-          MB.createTab('', { activate: true });
-          ui.closeMenu();
-        } else if (action === 'history' || action === 'bookmarks' || action === 'downloads') {
-          ui.menuView(action);
-        } else if (action === 'find') {
-          ui.closeMenu();
-          setTimeout(() => toggleFind(true), 180);
-        } else if (action === 'metrosearch') {
-          MB.navigate(MB.ENGINES.metrosearch.home);
-          ui.closeMenu();
-        } else if (action === 'about') {
-          ui.closeMenu();
-          el.aboutDialog?.showModal();
-        } else if (action === 'update') {
-          ui.closeMenu();
-          ui.openUpdateCenter();
-        } else if (action === 'translate') {
-          MB.toggleTranslate();
-        }
-        return;
-      }
-      const zoomBtn = event.target.closest('[data-zoom]');
-      if (zoomBtn) {
-        MB.changeZoom(Number(zoomBtn.dataset.zoom));
+      const tile = event.target.closest('[data-menu]');
+      if (tile) menuAction(tile.dataset.menu);
+    });
+
+    el.tabspane?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-tabs]')) ui.closeTabs();
+    });
+
+    el.panelDialog?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-panel]') || event.target === el.panelDialog) {
+        ui.closePanel();
         return;
       }
       const themeBtn = event.target.closest('[data-theme-set]');
       if (themeBtn) {
         MB.settings.theme = themeBtn.dataset.themeSet;
-        MB.store.set('settings', MB.settings);
+        MB.saveSettings();
         MB.applyTheme();
-        ui.syncMenuState();
+        el.panelBody.querySelectorAll('[data-theme-set]').forEach((node) =>
+          node.classList.toggle('is-active', node.dataset.themeSet === MB.settings.theme),
+        );
+        return;
+      }
+      const nav = event.target.closest('[data-open-panel]');
+      if (nav) {
+        ui.openPanel(nav.dataset.openPanel);
+        return;
+      }
+      if (event.target.closest('[data-update]')) {
+        ui.closePanel();
+        ui.openUpdateCenter();
+        return;
+      }
+      if (event.target.closest('[data-about]')) {
+        ui.closePanel();
+        el.aboutDialog?.showModal();
+        return;
+      }
+      const engineSelect = event.target.closest('[data-engine]');
+      if (engineSelect && engineSelect.tagName === 'SELECT') {
+        MB.settings.engine = engineSelect.value;
+        MB.saveSettings();
+        MB.toast(`Поиск: ${MB.engine().name}`);
+      }
+    });
+
+    el.panelDialog?.addEventListener('change', (event) => {
+      const select = event.target.closest('[data-engine]');
+      if (select) {
+        MB.settings.engine = select.value;
+        MB.saveSettings();
+        MB.toast(`Поиск: ${MB.engine().name}`);
+        return;
+      }
+      const toggle = event.target.closest('[data-toggle]');
+      if (!toggle) return;
+      const key = toggle.dataset.toggle;
+      if (key === 'glass') {
+        MB.settings.glass = toggle.checked;
+        MB.saveSettings();
+        MB.applyGlass();
+        MB.toast(MB.settings.glass ? 'Жидкое стекло включено' : 'Жидкое стекло выключено');
+      } else if (key === 'animations') {
+        MB.settings.animations = toggle.checked;
+        MB.saveSettings();
+        document.documentElement.dataset.animations = toggle.checked ? 'on' : 'off';
+      } else if (key === 'desktop') {
+        if (!MB.toggleDesktopSite(toggle.checked)) toggle.checked = false;
+      } else if (key === 'bookmarkBar') {
+        MB.settings.showBookmarkBar = toggle.checked;
+        MB.saveSettings();
+        ui.renderBookmarksBar();
+      } else if (key === 'session') {
+        MB.settings.saveSession = toggle.checked;
+        MB.saveSettings();
+        MB.saveSession();
+      }
+    });
+
+    el.updateDialog?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-update]') || event.target === el.updateDialog) {
+        el.updateDialog.close();
+        return;
       }
       if (event.target.closest('[data-update-install]')) {
-        el.updateDialog?.close();
+        el.updateDialog.close();
         MB.openUpdate();
       }
       if (event.target.closest('[data-update-retry]')) ui.openUpdateCenter();
-      const external = event.target.closest('[data-open-external]');
-      if (external) {
-        const url = external.dataset.openExternal;
-        if (window.metrobrowser?.openExternal) window.metrobrowser.openExternal(url);
-        else window.open(url, '_blank', 'noopener');
+      if (event.target.closest('[data-update-page]')) {
+        if (window.metrobrowser?.openExternal) window.metrobrowser.openExternal(MB.UPDATE_PAGE);
+        else window.open(MB.UPDATE_PAGE, '_blank', 'noopener');
       }
     });
 
-    el.menuBack?.addEventListener('click', () => ui.menuView(null));
-
-    el.updateDialog?.addEventListener('click', (event) => {
-      if (event.target.closest('[data-close-update]') || event.target === el.updateDialog) el.updateDialog.close();
-    });
     el.aboutDialog?.addEventListener('click', (event) => {
       if (event.target.closest('[data-close-about]') || event.target === el.aboutDialog) el.aboutDialog.close();
       const open = event.target.closest('[data-open]');
       if (open) {
         el.aboutDialog.close();
-        ui.closeMenu();
         MB.createTab(open.dataset.open);
       }
-    });
-
-    el.tabspane?.addEventListener('click', (event) => {
-      if (event.target.closest('[data-close-tabs]')) ui.closeTabs();
     });
 
     document.addEventListener('click', (event) => {
@@ -830,7 +1520,9 @@
 
       if (event.key === 'F5' || (mod && key === 'r')) {
         event.preventDefault();
-        MB.activeTab()?.view?.reload();
+        const tab = MB.activeTab();
+        if (!tab) return;
+        tab.view?.reload();
         return;
       }
       if (mod && event.shiftKey && key === 't') {
@@ -866,20 +1558,17 @@
       }
       if (mod && key === 'h') {
         event.preventDefault();
-        ui.openMenu();
-        ui.menuView('history');
+        ui.openPanel('history');
         return;
       }
       if (mod && key === 'b') {
         event.preventDefault();
-        ui.openMenu();
-        ui.menuView('bookmarks');
+        ui.openPanel('bookmarks');
         return;
       }
       if (mod && key === 'j') {
         event.preventDefault();
-        ui.openMenu();
-        ui.menuView('downloads');
+        ui.openPanel('downloads');
         return;
       }
       if (mod && key === 'u') {
@@ -913,7 +1602,11 @@
         return;
       }
       if (event.key === 'Escape') {
-        if (menuOpen) ui.closeMenu();
+        if (ui.closeFloating()) {
+          /* меню закрыто */
+        }
+        if (el.panelDialog?.open) ui.closePanel();
+        else if (menuOpen) ui.closeMenu();
         else if (el.tabspane && !el.tabspane.hidden) ui.closeTabs();
         else if (el.findbar && !el.findbar.hidden) toggleFind(false);
         else if (el.suggest && !el.suggest.hidden) MB.closeSuggest();
@@ -922,56 +1615,15 @@
     });
   }
 
-  /* ── Свайп по мобильной иконке вкладки ─────────────────── */
-
-  const mobileDrag = { startY: 0, moved: false, active: false };
-
-  const bindMobileTab = () => {
-    if (!el.mobileTab) return;
-    el.mobileTab.addEventListener('pointerdown', (event) => {
-      mobileDrag.active = true;
-      mobileDrag.moved = false;
-      mobileDrag.startY = event.clientY;
-      el.mobileTab.setPointerCapture?.(event.pointerId);
-    });
-    el.mobileTab.addEventListener('pointermove', (event) => {
-      if (!mobileDrag.active) return;
-      const dy = event.clientY - mobileDrag.startY;
-      if (Math.abs(dy) > 4) mobileDrag.moved = true;
-      if (dy > 0) {
-        el.mobileTab.style.transform = `translateY(${Math.min(dy, 70)}px) scale(${Math.max(0.9, 1 - dy / 400)})`;
-        el.mobileTab.style.opacity = String(Math.max(0.3, 1 - dy / 160));
-      }
-    });
-    const finish = (event) => {
-      if (!mobileDrag.active) return;
-      mobileDrag.active = false;
-      const dy = event.clientY - mobileDrag.startY;
-      el.mobileTab.style.transform = '';
-      el.mobileTab.style.opacity = '';
-      if (dy > 34) {
-        const id = MB.activeId();
-        if (id) {
-          MB.closeTab(id);
-          MB.toast('Вкладка закрыта');
-        }
-      }
-      setTimeout(() => {
-        mobileDrag.moved = false;
-      }, 40);
-    };
-    el.mobileTab.addEventListener('pointerup', finish);
-    el.mobileTab.addEventListener('pointercancel', finish);
-  };
-
   /* ── Запуск ────────────────────────────────────────────── */
 
   MB.applyTheme();
+  MB.applyGlass();
+  document.documentElement.dataset.animations = MB.settings.animations ? 'on' : 'off';
   bindUi();
-  bindMobileTab();
   MB.bindDownloads();
   ui.renderBookmarksBar();
-  ui.syncMenuState();
+  ui.syncMenuHint?.();
 
   if (!MB.restoreSession()) MB.createTab('', { activate: true });
   else ui.afterSelect();
@@ -980,5 +1632,5 @@
   if (params.get('q')) MB.navigate(params.get('q'));
 
   window.metrobrowser?.ready?.();
-  setTimeout(() => ui.checkUpdateQuietly(), 2200);
+  setTimeout(() => ui.checkUpdateQuietly(), 2400);
 })();

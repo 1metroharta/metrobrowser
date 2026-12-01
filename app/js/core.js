@@ -1,5 +1,9 @@
 /* Metrobrowser 1.2 — ядро: вкладки, группы вкладок, навигация, кэш адресов,
-   перевод страниц и проверка обновлений. Всё для интерфейса — в window.MB. */
+   перевод страниц, режимы отображения и проверка обновлений.
+   Всё для интерфейса — в window.MB.
+
+   Одна и та же оболочка работает и в приложении (webview), и в обычном браузере
+   (iframe). Отличается только «движок» вкладки: MB.IS_APP. */
 
 (function () {
   'use strict';
@@ -20,15 +24,15 @@
       build: (query) => `https://duckduckgo.com/?q=${encodeURIComponent(query)}`,
       home: 'https://duckduckgo.com/',
     },
-    yandex: {
-      name: 'Яндекс',
-      build: (query) => `https://yandex.ru/search/?text=${encodeURIComponent(query)}`,
-      home: 'https://yandex.ru/',
-    },
     google: {
       name: 'Google',
       build: (query) => `https://www.google.com/search?q=${encodeURIComponent(query)}`,
       home: 'https://www.google.com/',
+    },
+    bing: {
+      name: 'Bing',
+      build: (query) => `https://www.bing.com/search?q=${encodeURIComponent(query)}`,
+      home: 'https://www.bing.com/',
     },
   };
 
@@ -37,19 +41,17 @@
   MB.SEEDS = [
     { host: 'google.com', url: 'https://www.google.com/', title: 'Google' },
     { host: 'youtube.com', url: 'https://www.youtube.com/', title: 'YouTube' },
-    { host: 'github.com', url: 'https://github.com/', title: 'GitHub' },
+    { host: 'duckduckgo.com', url: 'https://duckduckgo.com/', title: 'DuckDuckGo' },
+    { host: 'bing.com', url: 'https://www.bing.com/', title: 'Bing' },
     { host: 'ru.wikipedia.org', url: 'https://ru.wikipedia.org/', title: 'Википедия' },
-    { host: 'yandex.ru', url: 'https://yandex.ru/', title: 'Яндекс' },
     { host: 'mail.ru', url: 'https://mail.ru/', title: 'Mail.ru' },
     { host: 'vk.com', url: 'https://vk.com/', title: 'ВКонтакте' },
     { host: 'ozon.ru', url: 'https://ozon.ru/', title: 'Ozon' },
     { host: 'wildberries.ru', url: 'https://www.wildberries.ru/', title: 'Wildberries' },
     { host: 'avito.ru', url: 'https://www.avito.ru/', title: 'Авито' },
-    { host: 'kinopoisk.ru', url: 'https://www.kinopoisk.ru/', title: 'Кинопоиск' },
     { host: 'dzen.ru', url: 'https://dzen.ru/', title: 'Дзен' },
     { host: 'rutube.ru', url: 'https://rutube.ru/', title: 'RUTUBE' },
     { host: 't.me', url: 'https://t.me/', title: 'Telegram' },
-    { host: 'lenta.ru', url: 'https://lenta.ru/', title: 'Лента.ру' },
     { host: 'ria.ru', url: 'https://ria.ru/', title: 'РИА Новости' },
     { host: 'gosuslugi.ru', url: 'https://www.gosuslugi.ru/', title: 'Госуслуги' },
     { host: '1metroharta.github.io', url: 'https://1metroharta.github.io/metrosearch/', title: 'MetroSearch' },
@@ -102,18 +104,18 @@
 
   MB.el = {
     tabs: $('tabs'),
-    tabsOverview: $('tabsOverviewBtn'),
+    tabStrip: $('tabStrip'),
+    tabChip: $('tabChip'),
+    chipIcon: $('chipIcon'),
+    chipTitle: $('chipTitle'),
+    chipHost: $('chipHost'),
+    chipCount: $('chipCount'),
     tabspane: $('tabspane'),
     tabCards: $('tabCards'),
     tabCount: $('tabCount'),
     tabsNew: $('tabsNewBtn'),
     closeAllTabs: $('closeAllTabs'),
-    newTab: $('mobileNewTab'),
-    desktopNewTab: $('newTabBtn'),
-    mobileTab: $('mobileTab'),
-    mobileTabIcon: $('mobileTabIcon'),
-    mobileTabCount: $('mobileTabCount'),
-    mobileTitle: $('mobileTitle'),
+    newTab: $('newTabBtn'),
     back: $('backBtn'),
     forward: $('forwardBtn'),
     reload: $('reloadBtn'),
@@ -124,28 +126,24 @@
     dockNew: $('dockNew'),
     omniForm: $('omniForm'),
     omni: $('omni'),
+    omniEngine: $('omniEngine'),
     suggest: $('suggest'),
     star: $('starBtn'),
     menu: $('menuBtn'),
     menuSheet: $('menuSheet'),
     menuPanel: $('menuPanel'),
     menuDot: $('menuDot'),
-    menuView: $('menuView'),
-    menuViewTitle: $('menuViewTitle'),
-    menuViewBody: $('menuViewBody'),
-    menuViewTools: $('menuViewTools'),
-    menuBack: $('menuBack'),
+    menuHint: $('menuHint'),
+    panelDialog: $('panelDialog'),
+    panelTitle: $('panelTitle'),
+    panelBody: $('panelBody'),
     translateBtn: $('translateBtn'),
-    translateSwitch: $('translateSwitch'),
-    translateState: $('translateState'),
-    updateState: $('updateState'),
-    updateBadge: $('updateBadge'),
+    updateState: null,
+    updateBadge: null,
     updateDialog: $('updateDialog'),
     updateBody: $('updateBody'),
     aboutDialog: $('aboutDialog'),
     dockVersion: $('dockVersion'),
-    zoomValue: $('zoomValue'),
-    themeSeg: $('themeSeg'),
     bookmarksBar: $('bookmarksBar'),
     progress: $('progress'),
     views: $('views'),
@@ -157,13 +155,35 @@
     findPrev: $('findPrev'),
     findNext: $('findNext'),
     findClose: $('findClose'),
+    readerPane: $('readerPane'),
+    readerTitle: $('readerTitle'),
+    readerHost: $('readerHost'),
+    readerToggle: $('readerToggle'),
+    readerClose: $('readerClose'),
+    readerBack: $('readerBack'),
+    readerBar: $('readerBar'),
+    readerBody: $('readerBody'),
     toast: $('toast'),
   };
 
   const el = MB.el;
 
+  const isApple = /Mac|iPhone|iPad|iPod/i.test(
+    `${navigator.platform || ''} ${navigator.userAgent || ''}`,
+  );
+
   MB.settings = Object.assign(
-    { theme: 'system', engine: 'metrosearch', showBookmarkBar: true, saveSession: true, translate: false },
+    {
+      theme: 'system',
+      engine: 'metrosearch',
+      glass: false,
+      textScale: 1,
+      desktopSite: false,
+      showBookmarkBar: true,
+      saveSession: true,
+      translate: false,
+      animations: true,
+    },
     MB.store.get('settings', {}),
   );
 
@@ -172,9 +192,14 @@
   MB.downloads = MB.store.get('downloads', []);
   MB.groups = Array.isArray(MB.store.get('groups', [])) ? MB.store.get('groups', []) : [];
 
+  MB.isApple = isApple;
   MB.engine = () => MB.ENGINES[MB.settings.engine] || MB.ENGINES.metrosearch;
 
-  /* ── Тема ──────────────────────────────────────────────── */
+  MB.saveSettings = () => {
+    MB.store.set('settings', MB.settings);
+  };
+
+  /* ── Тема и оформление оболочки ────────────────────────── */
 
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
   MB.darkQuery = darkQuery;
@@ -182,9 +207,36 @@
   MB.applyTheme = () => {
     const dark = MB.settings.theme === 'dark' || (MB.settings.theme === 'system' && darkQuery.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    el.themeSeg?.querySelectorAll('[data-theme-set]').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.themeSet === MB.settings.theme);
-    });
+    document.documentElement.style.setProperty('--shell-blur', MB.settings.glass ? '26px' : '20px');
+  };
+
+  MB.applyGlass = () => {
+    document.documentElement.dataset.glass = MB.settings.glass ? 'on' : 'off';
+  };
+
+  /* Размер текста сайтов: общий множитель к масштабу вкладки. */
+  MB.textScaleLabel = () => `${Math.round(MB.settings.textScale * 100)}%`;
+
+  MB.applyViewSize = (tab) => {
+    const node = tab && tab.node;
+    if (!node) return;
+    const zoom = (tab.zoom || 1) * MB.settings.textScale;
+    if (MB.IS_APP) {
+      try {
+        node.setZoomFactor(zoom * (tab.desktop ? 0.8 : 1));
+      } catch {
+        /* webview ещё не готов */
+      }
+      return;
+    }
+    /* В браузере текст живёт в читаемой вкладке: масштаб — это размер текста,
+       а полная версия сайта просто расширяет колонку до экрана. */
+    node.classList.toggle('is-wide', Boolean(tab.desktop));
+    node.style.zoom = String(zoom);
+  };
+
+  MB.applyTextScale = () => {
+    for (const tab of MB.tabs.values()) MB.applyViewSize(tab);
   };
 
   /* ── Вкладки ───────────────────────────────────────────── */
@@ -196,6 +248,28 @@
   MB.activeId = () => activeId;
   MB.activeTab = () => MB.tabs.get(activeId) || null;
 
+  /* В браузере (не в приложении) чужие сайты часто запрещают встраивание,
+     поэтому вкладка показывает саму страницу через читаемый режим:
+     текст, заголовки и ссылки приходят из сети и остаются кликабельными.
+     Набор методов повторяет webview, чтобы остальной код их не различал. */
+  const pageMethods = (node, tab) => ({
+    node,
+    loadURL: (url) => MB.loadPage(tab, url),
+    reload: () => MB.loadPage(tab, tab.url),
+    goBack: () => MB.toast('История назад: используйте кнопки браузера'),
+    goForward: () => {},
+    canGoBack: () => false,
+    canGoForward: () => false,
+    stop: () => {},
+    setZoomFactor: () => {},
+    findInPage: () => false,
+    stopFindInPage: () => {},
+    getTitle: () => tab.title || '',
+    executeJavaScript: () => {
+      throw new Error('страница изолирована');
+    },
+  });
+
   MB.createTab = (url, options) => {
     const opts = Object.assign({ activate: true }, options || {});
     const id = ++tabSeq;
@@ -206,20 +280,34 @@
       favicon: '',
       loading: false,
       zoom: 1,
-      view: null,
-      findMatch: null,
+      desktop: false,
+      private: Boolean(opts.private),
+      lang: '',
       translated: false,
+      view: null,
+      node: null,
+      frame: null,
+      findMatch: null,
     };
 
     if (MB.IS_APP) {
       const view = document.createElement('webview');
-      view.setAttribute('partition', 'persist:metrobrowser');
+      view.setAttribute('partition', tab.private ? `private:mb${id}` : 'persist:metrobrowser');
       view.setAttribute('allowpopups', 'false');
       view.setAttribute('src', 'about:blank');
       view.dataset.tabId = String(id);
       MB.bindView(tab, view);
       tab.view = view;
+      tab.node = view;
       el.views.append(view);
+    } else {
+      const page = document.createElement('div');
+      page.className = 'pageView';
+      page.dataset.tabId = String(id);
+      page.hidden = true;
+      tab.view = pageMethods(page, tab);
+      tab.node = page;
+      el.views.append(page);
     }
 
     MB.tabs.set(id, tab);
@@ -240,6 +328,7 @@
     view.addEventListener('did-stop-loading', () => {
       tab.loading = false;
       if (tab.url && tab.url !== 'about:blank') tab.title = view.getTitle() || tab.title;
+      MB.detectLang(tab);
       MB.ui?.syncTabUi?.();
       MB.ui?.renderTabs?.();
       MB.saveSession();
@@ -250,9 +339,10 @@
       const url = event.url && event.url !== 'about:blank' ? event.url : '';
       tab.url = url;
       tab.translated = false;
+      tab.lang = '';
       if (url) {
         tab.title = view.getTitle() || url;
-        MB.rememberUrl(url, tab.title);
+        if (!tab.private) MB.rememberUrl(url, tab.title);
       } else {
         tab.title = MB.HOME_TITLE;
         tab.favicon = '';
@@ -262,7 +352,7 @@
         MB.ui?.showHome?.(!url);
         MB.ui?.syncTranslateState?.();
       }
-      if (url) MB.addHistory(url, tab.title);
+      if (url && !tab.private) MB.addHistory(url, tab.title);
       MB.ui?.syncNavButtons?.();
       MB.ui?.renderTabs?.();
       MB.saveSession();
@@ -279,7 +369,7 @@
       if (!tab.url) return;
       tab.title = event.title || tab.title;
       if (tab === MB.activeTab()) document.title = `${tab.title} — Metrobrowser`;
-      MB.rememberUrl(tab.url, tab.title);
+      if (!tab.private) MB.rememberUrl(tab.url, tab.title);
       MB.ui?.renderTabs?.();
       MB.saveSession();
     });
@@ -302,13 +392,15 @@
     });
 
     view.addEventListener('dom-ready', () => {
-      if (tab.zoom !== 1) view.setZoomFactor(tab.zoom);
+      MB.applyViewSize(tab);
     });
 
     view.addEventListener('new-window', (event) => {
       if (event.url) MB.createTab(event.url);
     });
   };
+
+
 
   MB.selectTab = (id, options) => {
     const tab = MB.tabs.get(id);
@@ -317,10 +409,11 @@
     activeId = id;
 
     for (const other of MB.tabs.values()) {
-      if (!other.view) continue;
-      const on = other.id === id;
-      other.view.hidden = !on;
-      other.view.style.zIndex = on ? '1' : '0';
+      if (!other.node) continue;
+      /* Пустая вкладка показывает встроенную главную, поэтому её окно скрыто. */
+      const on = other.id === id && Boolean(other.url);
+      other.node.hidden = !on;
+      other.node.style.zIndex = on ? '1' : '0';
     }
 
     MB.ui?.renderTabs?.();
@@ -328,8 +421,8 @@
     MB.ui?.syncStar?.();
     MB.ui?.syncTranslateState?.();
     MB.updateZoomLabel();
+    MB.applyViewSize(tab);
     el.omni.value = skipNavigate ? '' : tab.url || '';
-    el.omni.placeholder = MB.HOME_TITLE;
     document.title = tab.title ? `${tab.title} — Metrobrowser` : 'Metrobrowser';
     MB.ui?.afterSelect?.();
   };
@@ -337,9 +430,9 @@
   MB.closeTab = (id) => {
     const tab = MB.tabs.get(id);
     if (!tab) return;
-    if (tab.view) {
+    if (tab.node) {
       try {
-        tab.view.remove();
+        tab.node.remove();
       } catch {
         /* уже удалена */
       }
@@ -368,12 +461,10 @@
     for (const id of Array.from(MB.tabs.keys())) {
       const tab = MB.tabs.get(id);
       if (!tab) continue;
-      if (tab.view) {
-        try {
-          tab.view.remove();
-        } catch {
-          /* уже удалена */
-        }
+      try {
+        tab.node?.remove();
+      } catch {
+        /* уже удалена */
       }
       MB.tabs.delete(id);
     }
@@ -401,6 +492,7 @@
   };
 
   MB.groupOf = (tabId) => MB.groups.find((group) => group.tabs.includes(tabId)) || null;
+  MB.groupById = (groupId) => MB.groups.find((group) => group.id === groupId) || null;
 
   MB.groupTabs = (sourceId, targetId) => {
     if (!sourceId || !targetId || sourceId === targetId) return null;
@@ -422,24 +514,26 @@
     if (from && from.id !== group.id) from.tabs = from.tabs.filter((id) => id !== sourceId);
     if (!group.tabs.includes(sourceId)) group.tabs.push(sourceId);
     MB.groups = MB.groups.filter((item) => item.tabs.length > 0);
-    if (!group.name || group.name === MB.HOME_TITLE || group.name === 'Группа') group.name = groupNameFor(target);
     MB.saveGroups();
     return group;
   };
 
   MB.renameGroup = (groupId, name) => {
-    const group = MB.groups.find((item) => item.id === groupId);
+    const group = MB.groupById(groupId);
     if (!group) return;
     group.name = String(name || '').slice(0, 40) || 'Группа';
     MB.saveGroups();
   };
 
   MB.removeGroup = (groupId, closeTabs) => {
-    const group = MB.groups.find((item) => item.id === groupId);
+    const group = MB.groupById(groupId);
     if (!group) return;
-    if (closeTabs) {
-      group.tabs.slice().forEach((id) => MB.closeTab(id));
-    }
+    if (closeTabs) group.tabs.slice().forEach((id) => MB.closeTab(id));
+    MB.groups = MB.groups.filter((item) => item.id !== groupId);
+    MB.saveGroups();
+  };
+
+  MB.ungroup = (groupId) => {
     MB.groups = MB.groups.filter((item) => item.id !== groupId);
     MB.saveGroups();
   };
@@ -479,25 +573,33 @@
       return;
     }
     current.url = target;
-    current.title = target;
+    current.title = MB.hostOf(target);
     current.translated = false;
-    if (MB.IS_APP && current.view) {
-      current.view.loadURL(target).catch(() => {
-        /* сообщение покажет did-fail-load */
-      });
-    } else if (!MB.IS_APP) {
-      window.open(target, '_blank', 'noopener');
-      MB.toast('Страница открыта в отдельном окне браузера');
+    current.lang = '';
+    current.loading = true;
+    if (current.node) current.node.hidden = false;
+    if (current.view) {
+      if (MB.IS_APP) {
+        current.view.loadURL(target).catch(() => {
+          /* сообщение покажет did-fail-load */
+        });
+      } else {
+        current.view.loadURL(target);
+      }
     }
     if (current === MB.activeTab()) {
       el.omni.value = target;
       MB.ui?.showHome?.(false);
       el.omni.blur();
+      MB.applyViewSize(current);
     }
     MB.closeSuggest();
     MB.ui?.syncNavButtons?.();
-    MB.addHistory(target, current.title);
-    MB.rememberUrl(target, current.title);
+    MB.ui?.syncTabUi?.();
+    if (!current.private) {
+      MB.addHistory(target, current.title);
+      MB.rememberUrl(target, current.title);
+    }
     MB.ui?.renderTabs?.();
     MB.saveSession();
   };
@@ -654,16 +756,72 @@
     MB.navigate(row.kind === 'search' ? MB.engine().build(row.value) : row.value);
   };
 
-  /* ── Перевод страницы ──────────────────────────────────── */
+  /* ── Язык страницы и перевод ───────────────────────────── */
+
+  const RU_LANGS = ['ru', 'be', 'uk', 'kk', 'ky', 'tg', 'hy', 'az', 'uz'];
+  const RU_TLDS = ['ru', 'by', 'kz', 'su', 'ua', 'рф', 'am', 'kg', 'uz'];
+
+  MB.isForeign = (tab) => {
+    if (!tab || !tab.url) return false;
+    if (tab.lang) return !RU_LANGS.includes(String(tab.lang).toLowerCase().slice(0, 2));
+    try {
+      const host = new URL(tab.url).hostname;
+      const tld = host.split('.').pop();
+      if (RU_TLDS.includes(tld)) return false;
+      if (/^(localhost|\d+\.\d+\.\d+\.\d+)$/.test(host)) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  MB.langName = (code) => {
+    const map = {
+      en: 'английском',
+      de: 'немецком',
+      fr: 'французском',
+      es: 'испанском',
+      it: 'итальянском',
+      pt: 'португальском',
+      tr: 'турецком',
+      pl: 'польском',
+      nl: 'нидерландском',
+      ja: 'японском',
+      ko: 'корейском',
+      zh: 'китайском',
+      ar: 'арабском',
+    };
+    return map[String(code || '').slice(0, 2)] || 'иностранном';
+  };
+
+  MB.detectLang = async (tab) => {
+    if (!tab || !tab.url || tab.lang) return;
+    if (MB.IS_APP && tab.view && tab.url) {
+      try {
+        const code = await tab.view.executeJavaScript(window.MB_DETECT_JS || '', true);
+        if (code && typeof code === 'string') tab.lang = code.slice(0, 8);
+      } catch {
+        /* страница закрыта для скриптов */
+      }
+    }
+    if (tab === MB.activeTab()) MB.ui?.syncTranslateState?.();
+  };
 
   MB.toggleTranslate = async () => {
     const tab = MB.activeTab();
-    if (!tab || !tab.view) {
-      MB.toast('Перевод работает в приложении для Windows');
+    if (!tab || !tab.url) {
+      MB.toast('Сначала откройте страницу');
       return;
     }
-    if (!tab.url) {
-      MB.toast('Сначала откройте страницу');
+    if (!tab.view) {
+      MB.toast('Перевод недоступен на этой вкладке');
+      return;
+    }
+    /* В браузере страница живёт в чужом iframe, куда скрипт не вставить.
+       Поэтому там перевод открывается читалкой: текст страницы + перевод. */
+    if (!MB.IS_APP) {
+      if (tab.blocks) MB.ui?.translatePage?.(tab);
+      else MB.ui?.openReaderTranslate?.(tab);
       return;
     }
     const script = window.MB_TRANSLATE_JS || '';
@@ -675,11 +833,11 @@
       const result = await tab.view.executeJavaScript(script, true);
       tab.translated = result === 'on';
       MB.settings.translate = tab.translated;
-      MB.store.set('settings', MB.settings);
+      MB.saveSettings();
       MB.ui?.syncTranslateState?.();
       MB.toast(tab.translated ? 'Страница переведена на русский' : 'Показан оригинал страницы');
     } catch {
-      MB.toast('Не удалось перевести: страница закрыта для скриптов');
+      MB.toast('Перевод работает в приложении: страница браузера изолирована');
     }
   };
 
@@ -690,7 +848,7 @@
       const info = await window.metrobrowser?.info?.();
       if (info?.version) return String(info.version);
     } catch {
-      /* не Electron */
+      /* не приложение */
     }
     return MB.APP_VERSION;
   };
@@ -742,7 +900,112 @@
     else window.open(url, '_blank', 'noopener');
   };
 
-  /* ── Главная страница ──────────────────────────────────── */
+  /* ── Читаемая страница во вкладке (браузерная версия) ──── */
+
+  const inlineMarkdown = (text) => {
+    const tokens = [];
+    let out = String(text).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/g, (match, label, url) => {
+      tokens.push(`<a href="${MB.esc(url)}" data-link="${MB.esc(url)}" rel="noopener">${MB.esc(label)}</a>`);
+      return `\u0000${tokens.length - 1}\u0000`;
+    });
+    out = MB.esc(out).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    return out.replace(/\u0000(\d+)\u0000/g, (match, index) => tokens[Number(index)] || '');
+  };
+
+  const renderMarkdown = (raw) => {
+    const lines = String(raw || '').replace(/\r/g, '').split('\n');
+    const html = [];
+    const seen = new Set();
+    let list = [];
+    const fresh = (text) => {
+      const key = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 80);
+      if (!key) return false;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    };
+    const flush = () => {
+      if (!list.length) return;
+      html.push(`<ul>${list.map((item) => `<li>${item}</li>`).join('')}</ul>`);
+      list = [];
+    };
+    for (const line of lines) {
+      const text = line.trim();
+      if (!text) {
+        flush();
+        continue;
+      }
+      if (/^(Title|URL Source|Markdown Content|Published Time|Warning|Notice|Final URL):/i.test(text)) continue;
+      if (/^!\[/.test(text)) continue;
+      if (/^\[skip to content\]$/i.test(text)) continue;
+      if (/^\(https?:\/\/[^)]*\)$/.test(text)) continue;
+      if (/^#{1,6}\s/.test(text)) {
+        flush();
+        html.push(`<h3>${inlineMarkdown(text.replace(/^#{1,6}\s*/, ''))}</h3>`);
+        continue;
+      }
+      if (/^([-*+]|\d+\.)\s+/.test(text)) {
+        const item = text.replace(/^([-*+]|\d+\.)\s+/, '');
+        if (fresh(item)) list.push(inlineMarkdown(item));
+        continue;
+      }
+      flush();
+      if (!fresh(text)) continue;
+      html.push(`<p>${inlineMarkdown(text)}</p>`);
+    }
+    flush();
+    return html.join('');
+  };
+
+  MB.renderMarkdown = renderMarkdown;
+
+  MB.loadPage = async (tab, url) => {
+    if (!tab || !tab.node) return;
+    const node = tab.node;
+    const target = url || tab.url;
+    if (!target) return;
+    tab.loading = true;
+    tab.translated = false;
+    node.innerHTML = '<div class="pageView__inner"><div class="pageSkeleton"><i></i><i></i><i></i><i style="width:60%"></i></div></div>';
+    MB.ui?.syncTabUi?.();
+
+    try {
+      const response = await fetch(`https://r.jina.ai/${target}`, { headers: { 'x-respond-with': 'markdown' } });
+      if (!response.ok) throw new Error(`http ${response.status}`);
+      const markdown = await response.text();
+      const titleMatch = markdown.match(/^Title:\s*(.+)$/m);
+      tab.blocks = { markdown, translatedMd: '' };
+      const title = (titleMatch ? titleMatch[1] : MB.hostOf(target)).trim().slice(0, 120);
+      tab.title = title;
+      node.innerHTML = `<div class="pageView__inner">
+        <div class="pageView__head">
+          <b>${MB.esc(title)}</b>
+          <a class="pageView__open" href="${MB.esc(target)}" target="_blank" rel="noopener">Оригинал ↗</a>
+        </div>
+        <article class="pageView__article">${renderMarkdown(markdown)}</article>
+      </div>`;
+      node.querySelectorAll('[data-link]').forEach((link) => {
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          MB.navigate(link.dataset.link);
+        });
+      });
+    } catch {
+      node.innerHTML = `<div class="pageView__inner"><div class="pageEmpty">
+        <b>Страница не открылась</b>
+        <p>${MB.esc(MB.hostOf(target))} не ответил. Проверьте адрес или откройте сайт в приложении.</p>
+        <a href="${MB.esc(target)}" target="_blank" rel="noopener">Открыть в новой вкладке ↗</a>
+      </div></div>`;
+    }
+
+    tab.loading = false;
+    MB.ui?.syncTabUi?.();
+    MB.ui?.renderTabs?.();
+    MB.ui?.syncTranslateState?.();
+    MB.saveSession();
+  };
+
+  /* ── Главная страница и режимы вкладки ─────────────────── */
 
   MB.isHomeTab = (tab) => Boolean(tab) && !tab.url;
 
@@ -756,7 +1019,10 @@
     tab.title = MB.HOME_TITLE;
     tab.favicon = '';
     tab.translated = false;
-    if (tab.view) {
+    tab.lang = '';
+    tab.desktop = false;
+    if (tab.node) tab.node.hidden = true;
+    if (tab.view && MB.IS_APP) {
       try {
         tab.view.loadURL('about:blank');
       } catch {
@@ -766,10 +1032,104 @@
     MB.selectTab(tab.id, { skipNavigate: true });
   };
 
+  MB.toggleDesktopSite = (force) => {
+    const tab = MB.activeTab();
+    if (!tab || !tab.url) {
+      MB.toast('Сначала откройте страницу');
+      return false;
+    }
+    tab.desktop = typeof force === 'boolean' ? force : !tab.desktop;
+    MB.settings.desktopSite = tab.desktop;
+    MB.saveSettings();
+    MB.applyViewSize(tab);
+    MB.toast(tab.desktop ? 'Полная версия сайта включена' : 'Мобильная версия сайта');
+    return tab.desktop;
+  };
+
+  MB.createPrivateTab = () => {
+    const tab = MB.createTab('', { activate: true, private: true });
+    MB.ui?.renderTabs?.();
+    MB.toast('Режим InPrivate: история не сохраняется');
+    return tab;
+  };
+
+  MB.share = async () => {
+    const tab = MB.activeTab();
+    const url = tab?.url || 'https://1metroharta.github.io/metrobrowser/';
+    const title = tab?.title || 'Metrobrowser';
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, url });
+        return 'shared';
+      }
+      await navigator.clipboard.writeText(url);
+      MB.toast('Ссылка скопирована — можно отправить');
+      return 'copied';
+    } catch (error) {
+      if (error && error.name === 'AbortError') return 'cancel';
+      try {
+        await navigator.clipboard.writeText(url);
+        MB.toast('Ссылка скопирована');
+        return 'copied';
+      } catch {
+        MB.toast(url);
+        return 'shown';
+      }
+    }
+  };
+
+  /* ── Удаление данных за период ─────────────────────────── */
+
+  MB.dataCounts = () => ({
+    history: MB.history.length,
+    cache: MB.urlCache().length,
+    bookmarks: MB.bookmarks.length,
+    downloads: MB.downloads.length,
+  });
+
+  MB.clearData = (cutoffTs, parts) => {
+    const cut = Number(cutoffTs) || 0;
+    const scope = Object.assign({ history: true, cache: true, downloads: false, bookmarks: false }, parts || {});
+    let removed = 0;
+    if (scope.history) {
+      const before = MB.history.length;
+      MB.setHistory(MB.history.filter((item) => (item.ts || 0) < cut));
+      removed += before - MB.history.length;
+    }
+    if (scope.cache) {
+      const list = MB.urlCache().filter((item) => (item.ts || 0) < cut);
+      if (list.length) MB.store.set('urlcache', list);
+      removed += Math.max(0, MB.urlCache().length - list.length);
+    }
+    if (scope.downloads) {
+      const list = MB.downloads.filter((item) => (item.ts || 0) < cut);
+      MB.downloads = list;
+      MB.store.set('downloads', list);
+      removed += 1;
+    }
+    if (scope.bookmarks) {
+      const list = MB.bookmarks.filter((item) => (item.ts || 0) < cut);
+      removed += MB.bookmarks.length - list.length;
+      MB.setBookmarks(list);
+    }
+    MB.ui?.renderBookmarksBar?.();
+    MB.ui?.renderRecents?.();
+    return removed;
+  };
+
+  MB.clearSiteData = () => {
+    MB.setHistory([]);
+    MB.store.del('urlcache');
+    MB.store.del('session');
+    MB.downloads = [];
+    MB.store.del('downloads');
+    MB.toast('История, кэш адресов и загрузки очищены');
+  };
+
   MB.duplicateTab = (id) => {
     const tab = MB.tabs.get(id || activeId);
     if (!tab) return null;
-    return MB.createTab(tab.url || '', { activate: true });
+    return MB.createTab(tab.url || '', { activate: true, private: tab.private });
   };
 
   MB.copyAddress = async (id) => {
@@ -830,10 +1190,10 @@
     }
     if (MB.isBookmarked(tab.url)) {
       MB.setBookmarks(MB.bookmarks.filter((item) => item.url !== tab.url));
-      MB.toast('Убрано из закладок');
+      MB.toast('Убрано из избранного');
     } else {
       MB.setBookmarks([{ url: tab.url, title: tab.title || tab.url, ts: Date.now() }, ...MB.bookmarks]);
-      MB.toast('Добавлено в закладки');
+      MB.toast('Добавлено в избранное');
     }
   };
 
@@ -858,6 +1218,7 @@
     }
     MB.store.set('session', {
       urls: Array.from(MB.tabs.values())
+        .filter((tab) => !tab.private)
         .map((tab) => tab.url)
         .filter(Boolean),
       active: MB.activeTab()?.url || '',
@@ -879,14 +1240,15 @@
 
   MB.updateZoomLabel = () => {
     const tab = MB.activeTab();
-    if (el.zoomValue) el.zoomValue.textContent = `${Math.round((tab?.zoom || 1) * 100)}%`;
+    const label = el.panelBody?.querySelector('[data-zoom-label]');
+    if (label) label.textContent = `${Math.round((tab?.zoom || 1) * 100)}%`;
   };
 
   MB.changeZoom = (delta) => {
     const tab = MB.activeTab();
     if (!tab) return;
     tab.zoom = Math.min(3, Math.max(0.4, Math.round((tab.zoom + delta * 0.1) * 10) / 10));
-    tab.view?.setZoomFactor(tab.zoom);
+    MB.applyViewSize(tab);
     MB.updateZoomLabel();
   };
 
@@ -894,11 +1256,22 @@
     const tab = MB.activeTab();
     if (!tab) return;
     tab.zoom = 1;
-    tab.view?.setZoomFactor(1);
+    MB.applyViewSize(tab);
     MB.updateZoomLabel();
   };
 
-  /* ── Загрузки из Electron ──────────────────────────────── */
+  /* ── Загрузки ──────────────────────────────────────────── */
+
+  MB.openDownload = (item) => {
+    if (!item) return;
+    const bridge = window.metrobrowser;
+    if (item.path && bridge?.openPath) {
+      bridge.openPath(item.path);
+      return;
+    }
+    if (item.url) MB.createTab(item.url);
+    else MB.toast('Файл сохранён в папку загрузок');
+  };
 
   MB.bindDownloads = () => {
     if (!window.metrobrowser?.onDownload) return;
@@ -911,9 +1284,10 @@
         path: payload.path,
         percent: payload.percent,
         state: payload.state,
+        ts: Date.now(),
       };
       if (index === -1) MB.downloads.unshift(entry);
-      else MB.downloads[index] = entry;
+      else MB.downloads[index] = Object.assign({}, MB.downloads[index], entry);
       MB.downloads = MB.downloads.slice(0, 100);
       MB.store.set('downloads', MB.downloads);
       if (payload.state === 'done') MB.toast(`Скачано: ${payload.name}`);

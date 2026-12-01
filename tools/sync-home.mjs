@@ -33,10 +33,8 @@ await put('ios/Sources/Resources/home.html', source);
 /* Скрипт перевода живёт в одном месте: app/js/translate.js оборачивает его
    в window.MB_TRANSLATE_JS, а Android и iOS читают чистый текст из бандла. */
 const translateSource = await fs.readFile(path.join(ROOT, 'app', 'js', 'translate.js'), 'utf8');
-const marker = 'String.raw`';
-const from = translateSource.indexOf(marker) + marker.length;
-const to = translateSource.lastIndexOf('`;');
-const translate = translateSource.slice(from, to);
+const match = translateSource.match(/window\.MB_TRANSLATE_JS = String\.raw`([\s\S]*?)`;/);
+const translate = match ? match[1] : '';
 await put('android/app/src/main/assets/translate.js', translate);
 await put('ios/Sources/Resources/translate.js', translate);
 
