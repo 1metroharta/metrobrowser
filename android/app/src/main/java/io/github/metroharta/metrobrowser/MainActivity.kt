@@ -333,7 +333,7 @@ class MainActivity : Activity() {
                 allowFileAccessFromFileURLs = true
                 allowContentAccess = true
                 setSupportMultipleWindows(true)
-                userAgentString = userAgentString + " Metrobrowser/1.2"
+                userAgentString = userAgentString + " Metrobrowser/1.3"
             }
         }
 
