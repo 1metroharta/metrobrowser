@@ -16,9 +16,6 @@ android {
         resourceConfigurations += listOf("ru", "en")
     }
 
-    /* Постоянный ключ лежит в репозитории: без него каждая сборка в CI
-       подписывалась новым отладочным ключом, и обновление поверх старой
-       версии падало с ошибкой «Приложение не установлено». */
     signingConfigs {
         create("stable") {
             storeFile = file("metrobrowser.keystore")
