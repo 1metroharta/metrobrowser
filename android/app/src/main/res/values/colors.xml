@@ -10,5 +10,8 @@
     <color name="red">#D8321F</color>
     <color name="amber">#E8A013</color>
     <color name="green">#1C7A5E</color>
+    <color name="indigo">#5B5BD6</color>
+    <color name="blue">#3D6AD6</color>
+    <color name="violet">#7B3A8F</color>
     <color name="ic_launcher_background">#111318</color>
 </resources>

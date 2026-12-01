@@ -12,4 +12,10 @@
     <string name="tabs">Вкладки</string>
     <string name="menu">Меню</string>
     <string name="translate">Перевести страницу</string>
+    <string name="desktop">Версия для ПК</string>
+    <string name="incognito">Инкогнито</string>
+    <string name="settings">Параметры</string>
+    <string name="downloads">Загрузки</string>
+    <string name="clear_data">Удалить данные</string>
+    <string name="extensions">Расширения</string>
 </resources>
