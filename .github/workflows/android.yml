@@ -53,10 +53,22 @@ jobs:
       - name: Публикация в Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.0
-          name: Metrobrowser для Android 1.0.0
+          tag_name: android-latest
+          name: Metrobrowser для Android (последняя сборка)
           body: |
-            APK для установки из файла (Android 8.0+).
-            Подпись отладочная — для личной установки этого достаточно.
+            Всегда свежий APK для установки из файла (Android 8.0+).
+            Ссылка постоянная: обновление из приложения скачивает именно её.
             Поиск по умолчанию: MetroSearch.
           files: metrobrowser.apk
+
+      - name: Публикация в старый тег (для уже установленных версий)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.0
+          name: Metrobrowser для Android
+          body: |
+            APK для установки из файла (Android 8.0+).
+            Сюда же смотрит обновление в уже установленных версиях приложения.
+            Поиск по умолчанию: MetroSearch.
+          files: metrobrowser.apk
+
