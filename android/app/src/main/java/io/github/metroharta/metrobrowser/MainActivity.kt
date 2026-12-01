@@ -131,8 +131,46 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == DownloadManager.ACTION_DOWNLOAD_COMPLETE) {
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-                if (id == downloadId) installUpdate()
+                if (id == downloadId) {
+                    downloadId = -1L
+                    if (downloadSucceeded(id)) installUpdate() else toast("Не удалось скачать обновление")
+                }
             }
+        }
+    }
+
+    /* Версия берётся из самого APK, а не из константы: раньше здесь стояло
+       «1.2.0», и обновление предлагалось даже на самой свежей версии. */
+    private val appVersion: String
+        get() = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        } catch (error: Exception) {
+            "?"
+        }
+
+    private val appVersionCode: Long
+        get() = try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } catch (error: Exception) {
+            0L
+        }
+
+    private fun downloadSucceeded(id: Long): Boolean {
+        return try {
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+            cursor.use {
+                it.moveToFirst() &&
+                    it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
+            }
+        } catch (error: Exception) {
+            false
         }
     }
 
@@ -1254,7 +1292,7 @@ class MainActivity : Activity() {
                 setTextColor(getColor(R.color.ink))
             })
             addView(TextView(this@MainActivity).apply {
-                text = "версия $VERSION · MetroSearch"
+                text = "версия $appVersion · MetroSearch"
                 textSize = 10.5f
                 setTextColor(getColor(R.color.muted))
             })
@@ -1476,7 +1514,7 @@ class MainActivity : Activity() {
             val latest = fetchLatestVersion()
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                val hasUpdate = latest != null && compareVersions(latest, VERSION) > 0
+                val hasUpdate = latest != null && compareVersions(latest, appVersion) > 0
                 updateAvailable = hasUpdate
                 if (showDialog) showUpdateDialog(latest, hasUpdate)
             }
@@ -1554,8 +1592,8 @@ class MainActivity : Activity() {
                 setPadding(0, dp(2), 0, dp(2))
             })
         }
-        infoRow("Установлено", VERSION)
-        infoRow("На GitHub", latest ?: "нет данных")
+        infoRow("Установлено", appVersion)
+        infoRow("Последняя доступная", latest ?: "нет данных")
         root.addView(info)
 
         root.addView(TextView(this).apply {
@@ -1602,7 +1640,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Открыть релизы на GitHub"
+            text = "Открыть страницу загрузки"
             textSize = 11.5f
             gravity = Gravity.CENTER
             setTextColor(getColor(R.color.muted))
@@ -1638,8 +1676,11 @@ class MainActivity : Activity() {
             return
         }
         try {
+            /* Старый файл мог остаться от прошлой попытки: DownloadManager
+               дописывал бы в него, и установщик снова запускал старый APK. */
+            File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "metrobrowser-update.apk").delete()
             val request = DownloadManager.Request(Uri.parse(APK_URL)).apply {
-                setTitle("Metrobrowser $VERSION")
+                setTitle("Metrobrowser $appVersion")
                 setMimeType("application/vnd.android.package-archive")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalFilesDir(
@@ -1658,8 +1699,27 @@ class MainActivity : Activity() {
 
     private fun installUpdate() {
         val file = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "metrobrowser-update.apk")
-        if (!file.exists()) {
+        if (!file.exists() || file.length() == 0L) {
             toast("Файл обновления не найден")
+            return
+        }
+        /* Проверяем скачанный APK до запуска установщика: если там старая
+           версия, Android молча отклоняет установку поверх новой. */
+        val archive = packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+        if (archive == null || archive.packageName != packageName) {
+            file.delete()
+            toast("Файл обновления повреждён — попробуйте ещё раз")
+            return
+        }
+        val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archive.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            archive.versionCode.toLong()
+        }
+        if (archiveCode <= appVersionCode) {
+            file.delete()
+            toast("Сервер отдал старую сборку — обновление станет доступно позже")
             return
         }
         try {
@@ -2046,9 +2106,9 @@ class MainActivity : Activity() {
         private const val START_URL = HOME_URL
         private const val SEARCH_URL = "https://1metroharta.github.io/metrosearch/"
         private const val VERSION_URL = "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/package.json"
-        private const val APK_URL = "https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk"
+        /* Релиз android-latest всегда перезаписывается свежей сборкой (см. android.yml). */
+        private const val APK_URL = "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk"
         private const val RELEASES_URL = "https://github.com/1metroharta/metrobrowser/releases"
-        private const val VERSION = "1.2.0"
         private const val REQ_FILE = 41
     }
 }

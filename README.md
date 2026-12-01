@@ -11,7 +11,7 @@
 | Платформа | Формат | Где взять |
 | --- | --- | --- |
 | Windows 10/11 | `.exe` (установщик и портативная версия) | [Releases → desktop-v1.0.0](https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.2.0.exe) |
-| Android 8.0+ | `.apk` | [Releases → android-v1.0.0](https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk) |
+| Android 8.0+ | `.apk` | [Releases → android-latest](https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk) |
 | iPhone / iPad | `.ipa` без подписи + PWA | [Releases → ios-v1.0.0](https://github.com/1metroharta/metrobrowser/releases/download/ios-v1.0.0/metrobrowser.ipa) |
 
 ## Что нового в 1.3
@@ -148,7 +148,7 @@ GitHub Pages публикуется workflow-файлом `.github/workflows/pag
 | Workflow | Что делает |
 | --- | --- |
 | `windows.yml` | собирает `.exe` на `windows-latest`, кладёт в релиз `desktop-v1.0.0` |
-| `android.yml` | собирает `.apk` на `ubuntu-latest`, кладёт в релиз `android-v1.0.0` |
+| `android.yml` | собирает `.apk` на `ubuntu-latest`, кладёт в релиз `android-latest` (постоянная ссылка для обновления из приложения) |
 | `ios.yml` | собирает `.ipa` на `macos-latest`, кладёт в релиз `ios-v1.0.0` |
 | `pages.yml` | публикует сайт из `docs/` |
 

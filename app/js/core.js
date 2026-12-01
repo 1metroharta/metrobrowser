@@ -60,9 +60,9 @@
   MB.IS_APP = typeof window.metrobrowser === 'object' && window.metrobrowser !== null;
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = '1.3.0';
+  MB.APP_VERSION = '1.3.1';
   MB.UPDATE_REPO = '1metroharta/metrobrowser';
-  MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-v1.0.0/metrobrowser.apk';
+  MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
   MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.2.0.exe';
   MB.UPDATE_PAGE = 'https://github.com/1metroharta/metrobrowser/releases';
 
