@@ -63,7 +63,7 @@ html[data-theme='dark'] {
    размытие фона, светлую кромку и блик сверху. */
 
 html[data-glass='on'] {
-  --panel: rgba(255, 253, 248, 0.58);
+  --panel: rgba(255, 253, 248, 0.78);
   --card: rgba(255, 255, 255, 0.4);
   --chrome: rgba(255, 253, 248, 0.42);
   --field: rgba(255, 255, 255, 0.32);
@@ -74,7 +74,7 @@ html[data-glass='on'] {
   --shell-blur: 28px;
 }
 html[data-theme='dark'][data-glass='on'] {
-  --panel: rgba(24, 28, 37, 0.56);
+  --panel: rgba(24, 28, 37, 0.78);
   --card: rgba(40, 46, 58, 0.44);
   --chrome: rgba(16, 19, 26, 0.44);
   --field: rgba(255, 255, 255, 0.1);
@@ -619,25 +619,38 @@ html[data-theme='dark'] .dockbar { box-shadow: 0 -12px 30px -18px #000; }
 .menu__veil {
   position: absolute;
   inset: 0;
-  background: rgba(10, 12, 16, 0.44);
-  backdrop-filter: blur(4px);
+  background: rgba(10, 12, 16, 0.34);
+  backdrop-filter: blur(3px);
   animation: fade 0.2s ease;
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 .menu__panel {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(58vh, 520px);
+  min-height: 360px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: max(16px, env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--panel);
   border-top: var(--hair);
-  animation: sheetUp 0.3s cubic-bezier(0.2, 0.9, 0.2, 1);
+  border-radius: 22px 22px 0 0;
+  box-shadow: var(--shadow-lg);
+  animation: sheetUp 0.32s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
+.menu__top { display: flex; justify-content: flex-end; margin-bottom: -4px; }
+.menu__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.menu__row--primary .menu__tile { padding: 14px 6px 12px; border-radius: 14px; }
+.menu__row--primary .menu__ico { width: 54px; height: 54px; border-radius: 13px; }
+.menu__row--primary .menu__ico svg { width: 26px; height: 26px; }
+.menu__row--primary .menu__tile > span { font-size: 12px; font-weight: 650; }
+.menu__rule { height: 1px; margin: 2px 2px 6px; background: var(--line); }
 @keyframes sheetUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
 .menu__panel.is-closing { animation: sheetDown 0.2s ease forwards; }
 @keyframes sheetDown { to { opacity: 0; transform: translateY(18px); } }
@@ -1639,4 +1652,44 @@ html[data-animations='off'] *::after {
 
 @media (prefers-reduced-motion: reduce) {
   .menu__tile, .menu__ico, .menu__update, .sheet[open] { animation: none !important; transition: none !important; }
+}
+
+/* ── Ввод названия группы ─────────────────────────────────── */
+.promptOverlay {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center;
+  background: rgba(10, 12, 16, 0.45);
+  backdrop-filter: blur(4px);
+}
+.promptCard {
+  width: min(360px, calc(100vw - 32px));
+  display: grid; gap: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: var(--hair);
+  box-shadow: var(--shadow-lg);
+}
+.promptCard h3 { margin: 0; font-size: 16px; }
+.promptCard input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+.promptActions { display: flex; justify-content: flex-end; gap: 8px; }
+.promptActions button {
+  padding: 8px 12px; border-radius: 9px;
+  background: var(--field); color: var(--ink);
+}
+.promptActions button.primary { background: var(--red); color: #fff; }
+
+.notesArea {
+  width: 100%; min-height: 180px; resize: vertical;
+  padding: 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--field); color: var(--ink);
+  font: inherit; line-height: 1.5;
 }

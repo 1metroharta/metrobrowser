@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('metrobrowser', {
   },
   info: () => ipcRenderer.invoke('mb:info'),
   openExternal: (url) => ipcRenderer.send('mb:open-external', url),
+  openIncognito: () => ipcRenderer.send('mb:open-incognito'),
   openDownloads: () => ipcRenderer.send('mb:open-downloads'),
   installUpdate: (url) => ipcRenderer.invoke('mb:install-update', url),
   onDownload: (callback) => ipcRenderer.on('mb:download', (_event, payload) => callback(payload)),

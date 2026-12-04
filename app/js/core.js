@@ -58,9 +58,10 @@
   ];
 
   MB.IS_APP = typeof window.metrobrowser === 'object' && window.metrobrowser !== null;
+  MB.INCOGNITO = new URLSearchParams(window.location.search || '').get('incognito') === '1';
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = '1.5.1';
+  MB.APP_VERSION = 'B1.5.2';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
   MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe';
   MB.UPDATE_PAGE = 'https://github.com/1metroharta/metrobrowser/releases';
@@ -203,6 +204,16 @@
   MB.isApple = isApple;
   MB.engine = () => MB.ENGINES[MB.settings.engine] || MB.ENGINES.metrosearch;
 
+  MB.openIncognitoWindow = () => {
+    const bridge = window.metrobrowser;
+    if (bridge?.openIncognito) {
+      bridge.openIncognito();
+      return;
+    }
+    MB.createTab('', { private: true, activate: true });
+    MB.toast('Открыта вкладка InPrivate');
+  };
+
   MB.saveSettings = () => {
     MB.store.set('settings', MB.settings);
   };
@@ -289,7 +300,7 @@
       loading: false,
       zoom: 1,
       desktop: false,
-      private: Boolean(opts.private),
+      private: MB.INCOGNITO || Boolean(opts.private),
       lang: '',
       translated: false,
       view: null,
@@ -440,7 +451,10 @@
     if (!tab) return;
     if (tab.node) {
       try {
-        tab.node.remove();
+        tab.node.hidden = true;
+        setTimeout(() => {
+          try { tab.node?.remove(); } catch { /* уже удалена */ }
+        }, 0);
       } catch {
         /* уже удалена */
       }
@@ -861,9 +875,14 @@
     return MB.APP_VERSION;
   };
 
+  const normalizeVersion = (value) => {
+    const text = String(value || '');
+    const fromDigit = text.slice(Math.max(0, text.search(/\d/)));
+    return fromDigit.replace(/[^0-9.].*$/, '');
+  };
   const compareVersions = (a, b) => {
-    const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
-    const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+    const pa = normalizeVersion(a).split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = normalizeVersion(b).split('.').map((n) => parseInt(n, 10) || 0);
     for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
       const diff = (pa[i] || 0) - (pb[i] || 0);
       if (diff !== 0) return diff;
@@ -1377,6 +1396,7 @@
   let sessionTimer = 0;
 
   MB.saveSession = () => {
+    if (MB.INCOGNITO) { MB.store.del('session'); return; }
     if (!MB.settings.saveSession) {
       MB.store.del('session');
       return;

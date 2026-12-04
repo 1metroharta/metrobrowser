@@ -11,9 +11,11 @@ const MIN_WIDTH = 820;
 const MIN_HEIGHT = 520;
 
 let mainWindow = null;
+let incognitoWindow = null;
 
 function send(channel, payload) {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+  const target = BrowserWindow.getFocusedWindow() || mainWindow || incognitoWindow;
+  if (target && !target.isDestroyed()) target.webContents.send(channel, payload);
 }
 
 /* Размер и положение окна запоминаются между запусками. */
@@ -102,6 +104,36 @@ function createWindow() {
     if (/^https?:/i.test(url)) send('mb:open-tab', url);
     return { action: 'deny' };
   });
+}
+
+function createIncognitoWindow() {
+  if (incognitoWindow && !incognitoWindow.isDestroyed()) {
+    if (incognitoWindow.isMinimized()) incognitoWindow.restore();
+    incognitoWindow.focus();
+    return;
+  }
+  incognitoWindow = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
+    backgroundColor: '#f6f4ee',
+    title: 'Metrobrowser — InPrivate',
+    show: false,
+    autoHideMenuBar: true,
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: true,
+      sandbox: false,
+      spellcheck: false,
+    },
+  });
+  incognitoWindow.loadFile(path.join(APP_DIR, 'index.html'), { query: { incognito: '1' } });
+  incognitoWindow.once('ready-to-show', () => incognitoWindow.show());
+  incognitoWindow.on('closed', () => { incognitoWindow = null; });
 }
 
 /* Клавиши, которые должны работать, когда фокус внутри страницы:
@@ -216,7 +248,7 @@ app.on('web-contents-created', (_event, contents) => {
         { label: 'Печать…', click: () => contents.print({}) },
         { label: 'Показать код страницы', click: () => send('mb:open-tab', `view-source:${contents.getURL()}`) },
       );
-      Menu.buildFromTemplate(items).popup({ window: mainWindow });
+      Menu.buildFromTemplate(items).popup({ window: BrowserWindow.fromWebContents(contents) || mainWindow });
     });
   } else {
     shortcutsFor(contents);
@@ -276,6 +308,8 @@ function wireSession() {
 ipcMain.on('mb:open-external', (_e, url) => {
   if (typeof url === 'string' && /^https?:/i.test(url)) shell.openExternal(url);
 });
+
+ipcMain.on('mb:open-incognito', () => createIncognitoWindow());
 
 /* Обновление на Windows: скачиваем установщик и запускаем его. */
 ipcMain.handle('mb:install-update', async (_event, url) => {

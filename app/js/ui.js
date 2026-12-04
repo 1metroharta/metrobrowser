@@ -533,12 +533,43 @@
     return tile;
   };
 
+  ui.promptText = (title, value, callback) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'promptOverlay';
+    overlay.innerHTML = `
+      <div class="promptCard" role="dialog" aria-modal="true">
+        <h3>${MB.esc(title)}</h3>
+        <input type="text" value="${MB.esc(value || '')}" maxlength="40" />
+        <div class="promptActions">
+          <button type="button" data-cancel>Отмена</button>
+          <button type="button" data-ok class="primary">OK</button>
+        </div>
+      </div>`;
+    document.body.append(overlay);
+    const input = overlay.querySelector('input');
+    input.focus();
+    input.select();
+    const finish = (ok) => {
+      const val = ok ? input.value : null;
+      overlay.remove();
+      callback(val);
+    };
+    overlay.querySelector('[data-ok]').addEventListener('click', () => finish(true));
+    overlay.querySelector('[data-cancel]').addEventListener('click', () => finish(false));
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') finish(true);
+      if (event.key === 'Escape') finish(false);
+    });
+  };
+
   ui.openGroupMenu = (group, anchor) => {
     floatingMenu(anchor, [
       { act: 'rename', label: 'Переименовать группу', run: () => {
-          const name = window.prompt('Название группы', group.name);
-          if (name) MB.renameGroup(group.id, name);
-          ui.renderTabCards();
+          ui.promptText('Название группы', group.name, (name) => {
+            name = String(name || '').trim();
+            if (name) MB.renameGroup(group.id, name);
+            ui.renderTabCards();
+          });
         } },
       { act: 'duplicate', label: 'Дублировать все вкладки', run: () => {
           group.tabs.slice().forEach((id) => MB.duplicateTab(id));
@@ -673,9 +704,11 @@
         <button type="button" data-group-back>Все вкладки</button>`;
       bar.querySelector('[data-group-rename]').addEventListener('click', (event) => {
         event.stopPropagation();
-        const name = window.prompt('Название группы', expanded.name);
-        if (name) MB.renameGroup(expanded.id, name);
-        ui.renderTabCards();
+        ui.promptText('Название группы', expanded.name, (name) => {
+          name = String(name || '').trim();
+          if (name) MB.renameGroup(expanded.id, name);
+          ui.renderTabCards();
+        });
       });
       bar.querySelector('[data-group-ungroup]').addEventListener('click', () => {
         MB.ungroup(expanded.id);
@@ -753,6 +786,7 @@
   let currentPanel = null;
 
   const PANEL_TITLES = {
+    notes: 'Заметки',
     bookmarks: 'Избранное',
     history: 'Журнал',
     downloads: 'Загрузки',
@@ -781,7 +815,8 @@
 
   const renderPanel = (name) => {
     if (!el.panelBody) return;
-    if (name === 'bookmarks') renderBookmarks();
+    if (name === 'notes') renderNotes();
+    else if (name === 'bookmarks') renderBookmarks();
     else if (name === 'history') renderHistory();
     else if (name === 'downloads') renderDownloads();
     else if (name === 'settings') {
@@ -860,6 +895,18 @@
   const renderHistoryRefresh = () => {
     el.panelBody.innerHTML = '';
     renderHistory();
+  };
+
+  const renderNotes = () => {
+    const value = MB.store.get('notes', '');
+    el.panelBody.innerHTML = `
+      <textarea class="notesArea" placeholder="Ваши заметки хранятся только на этом устройстве">${MB.esc(value)}</textarea>
+      <div class="panelTools"><button type="button" data-save>Сохранить</button></div>`;
+    const area = el.panelBody.querySelector('.notesArea');
+    el.panelBody.querySelector('[data-save]').addEventListener('click', () => {
+      MB.store.set('notes', area.value);
+      MB.toast('Заметка сохранена');
+    });
   };
 
   const renderBookmarks = () => {
@@ -1119,7 +1166,7 @@
         <button class="setRow" type="button" data-open-panel="clear"><span class="setRow__label"><b>Удалить данные</b><small>выбрать срок и разделы</small></span><span class="setRow__value">›</span></button>
       </div>`;
     el.panelBody.querySelector('[data-private]')?.addEventListener('click', () => {
-      MB.createPrivateTab();
+      MB.openIncognitoWindow();
       ui.closePanel();
       ui.closeMenu();
     });
@@ -1384,6 +1431,19 @@
       el.aboutDialog?.showModal();
       return;
     }
+    if (action === 'theme') {
+      ui.closeMenu();
+      MB.settings.theme = MB.settings.theme === 'dark' ? 'light' : 'dark';
+      MB.saveSettings();
+      MB.applyTheme();
+      MB.toast(MB.settings.theme === 'dark' ? 'Тёмная тема' : 'Светлая тема');
+      return;
+    }
+    if (action === 'notes') {
+      ui.closeMenu();
+      ui.openPanel('notes');
+      return;
+    }
     if (action === 'newtab') {
       ui.closeMenu();
       MB.createTab('', { activate: true });
@@ -1401,7 +1461,7 @@
     }
     if (action === 'incognito') {
       ui.closeMenu();
-      MB.createPrivateTab();
+      MB.openIncognitoWindow();
       return;
     }
     if (action === 'bookmarkAdd') {
@@ -1825,7 +1885,11 @@
   ui.renderBookmarksBar();
   ui.syncMenuHint?.();
 
-  if (!MB.restoreSession()) MB.createTab('', { activate: true });
+  if (MB.INCOGNITO) {
+    MB.createTab('', { activate: true, private: true });
+    document.title = 'Metrobrowser — InPrivate';
+    ui.afterSelect();
+  } else if (!MB.restoreSession()) MB.createTab('', { activate: true });
   else ui.afterSelect();
 
   const params = new URLSearchParams(location.search);

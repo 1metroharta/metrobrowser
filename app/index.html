@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<meta name="version" content="1.5.1">
-<link rel="stylesheet" href="./styles.css?v=36">
+<meta name="version" content="B1.5.2">
+<link rel="stylesheet" href="./styles.css?v=37">
 </head>
 <body>
 
@@ -114,16 +114,9 @@
 <div class="menu" id="menuSheet" hidden>
   <div class="menu__veil" data-close-menu></div>
   <section class="menu__panel" id="menuPanel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
-    <header class="menu__head">
-      <span class="menu__mark" aria-hidden="true">
-        <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-      </span>
-      <span class="menu__title">
-        <b id="menuTitle">Metrobrowser</b>
-        <small>версия <span id="dockVersion">1.5.1</span> · MetroSearch</small>
-      </span>
+    <div class="menu__top">
       <button class="menu__x" type="button" data-close-menu aria-label="Закрыть меню">✕</button>
-    </header>
+    </div>
 
     <div class="menu__update" id="menuUpdate" hidden>
       <span class="menu__updateText">
@@ -133,31 +126,26 @@
       <button class="menu__updateBtn" id="menuUpdateBtn" type="button">Обновиться</button>
     </div>
 
-    <div class="menu__grid">
-      <button class="menu__tile" type="button" data-menu="bookmarks">
-        <i class="menu__ico menu__ico--amber">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.4 2.7 5.5 6.1 1-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.2 9.9l6.1-1z" fill="currentColor"/></svg>
-        </i>
-        <span>Избранное</span>
-      </button>
-      <button class="menu__tile" type="button" data-menu="history">
-        <i class="menu__ico menu__ico--blue">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.4 4v5h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8.4V12l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-        </i>
-        <span>Журнал</span>
-      </button>
-      <button class="menu__tile" type="button" data-menu="downloads">
-        <i class="menu__ico menu__ico--green">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 18.5h15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-        </i>
+    <div class="menu__row menu__row--primary">
+      <button class="menu__tile menu__tile--big" type="button" data-menu="downloads">
+        <i class="menu__ico menu__ico--green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 18.5h15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></i>
         <span>Загрузки</span>
       </button>
-      <button class="menu__tile" type="button" data-menu="settings">
-        <i class="menu__ico">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z" fill="currentColor"/><path d="M19.2 13.6a7.9 7.9 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a8 8 0 0 0-2.8-1.6L13.8 2h-3.6l-.3 2.9A8 8 0 0 0 7.1 6.5l-2.3-1-2 3.4 2 1.5a7.9 7.9 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a8 8 0 0 0 2.8 1.6l.3 2.9h3.6l.3-2.9a8 8 0 0 0 2.8-1.6l2.3 1 2-3.4z" fill="currentColor"/></svg>
-        </i>
+      <button class="menu__tile menu__tile--big" type="button" data-menu="history">
+        <i class="menu__ico menu__ico--blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.4 4v5h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8.4V12l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></i>
+        <span>Журнал</span>
+      </button>
+      <button class="menu__tile menu__tile--big" type="button" data-menu="bookmarks">
+        <i class="menu__ico menu__ico--amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.4 2.7 5.5 6.1 1-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.2 9.9l6.1-1z" fill="currentColor"/></svg></i>
+        <span>Избранное</span>
+      </button>
+      <button class="menu__tile menu__tile--big" type="button" data-menu="settings">
+        <i class="menu__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z" fill="currentColor"/><path d="M19.2 13.6a7.9 7.9 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a8 8 0 0 0-2.8-1.6L13.8 2h-3.6l-.3 2.9A8 8 0 0 0 7.1 6.5l-2.3-1-2 3.4 2 1.5a7.9 7.9 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a8 8 0 0 0 2.8 1.6l.3 2.9h3.6l.3-2.9a8 8 0 0 0 2.8-1.6l2.3 1 2-3.4z" fill="currentColor"/></svg></i>
         <span>Параметры</span>
       </button>
+    </div>
+    <div class="menu__rule"></div>
+    <div class="menu__grid">
 
       <button class="menu__tile" type="button" data-menu="newtab">
         <i class="menu__ico">
@@ -208,6 +196,17 @@
         </i>
         <span>О браузере</span>
       </button>
+    <div class="menu__row" style="margin-top:6px">
+      <button class="menu__tile" type="button" data-menu="theme">
+        <i class="menu__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg></i>
+        <span>Тема</span>
+      </button>
+      <button class="menu__tile" type="button" data-menu="notes">
+        <i class="menu__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i>
+        <span>Заметки</span>
+      </button>
+    </div>
+
     </div>
 
     <footer class="menu__foot">
@@ -279,7 +278,7 @@
   <div class="sheet__body">
     <div class="aboutHero">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-      <b>Metrobrowser 1.5.1</b>
+      <b>Metrobrowser B1.5.2</b>
       <span>Браузер проекта Metro · открытый код</span>
     </div>
     <div class="aboutRows">
@@ -308,7 +307,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./js/translate.js?v=36"></script>
-<script src="./browser.js?v=36"></script>
+<script src="./js/translate.js?v=37"></script>
+<script src="./browser.js?v=37"></script>
 </body>
 </html>
