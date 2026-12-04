@@ -1126,6 +1126,8 @@
 
   /* ── Центр обновления ──────────────────────────────────── */
 
+  let lastUpdate = null;
+
   ui.openUpdateCenter = async () => {
     if (!el.updateDialog) return;
     if (!el.updateDialog.open) el.updateDialog.showModal();
@@ -1136,6 +1138,7 @@
     } catch {
       result = { ok: false, current: MB.APP_VERSION, latest: '', hasUpdate: false };
     }
+    lastUpdate = result;
     const platformName =
       result.platform === 'desktop' ? 'версия для ПК' : result.platform === 'web' ? 'веб-версия' : 'Metrobrowser';
 
@@ -1177,10 +1180,12 @@
         <div class="updateActions">
           <button class="primary" type="button" data-update-install>Скачать ${esc(result.latest)}</button>
           <button class="secondary" type="button" data-update-page>Все версии</button>
+          ${result.portable ? `<button class="secondary" type="button" data-update-portable>Портативная версия</button>` : ''}
         </div>`;
     }
 
     el.updateBody.dataset.latestHint = result.ok ? result.latest : '';
+    el.updateBody.dataset.page = result.ok ? result.page : MB.UPDATE_PAGE;
     if (result.ok && result.hasUpdate && el.menuDot) el.menuDot.hidden = false;
     if (result.ok && !result.hasUpdate && el.menuDot) el.menuDot.hidden = true;
     if (el.dockVersion) el.dockVersion.textContent = result.ok ? result.current : MB.APP_VERSION;
@@ -1438,15 +1443,17 @@
         el.updateDialog.close();
         return;
       }
+      const openUrl = (url) => {
+        if (window.metrobrowser?.openExternal) window.metrobrowser.openExternal(url);
+        else window.open(url, '_blank', 'noopener');
+      };
       if (event.target.closest('[data-update-install]')) {
         el.updateDialog.close();
-        MB.openUpdate();
+        MB.openUpdate(lastUpdate);
       }
       if (event.target.closest('[data-update-retry]')) ui.openUpdateCenter();
-      if (event.target.closest('[data-update-page]')) {
-        if (window.metrobrowser?.openExternal) window.metrobrowser.openExternal(MB.UPDATE_PAGE);
-        else window.open(MB.UPDATE_PAGE, '_blank', 'noopener');
-      }
+      if (event.target.closest('[data-update-page]')) openUrl(el.updateBody.dataset.page || MB.UPDATE_PAGE);
+      if (event.target.closest('[data-update-portable]') && lastUpdate?.portable) openUrl(lastUpdate.portable);
     });
 
     el.aboutDialog?.addEventListener('click', (event) => {

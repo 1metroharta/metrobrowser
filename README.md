@@ -10,9 +10,24 @@
 
 | Платформа | Формат | Где взять |
 | --- | --- | --- |
-| Windows 10/11 | `.exe` (установщик и портативная версия) | [Releases → desktop-v1.0.0](https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.2.0.exe) |
+| Windows 10/11 | `.exe` (установщик и портативная версия) | [Releases → desktop-latest](https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe) |
 | Android 8.0+ | `.apk` | [Releases → android-latest](https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk) |
 | iPhone / iPad | `.ipa` без подписи + PWA | [Releases → ios-v1.0.0](https://github.com/1metroharta/metrobrowser/releases/download/ios-v1.0.0/metrobrowser.ipa) |
+
+## Что нового в 1.5
+
+- **Центр обновления работает на всех платформах.** Версии читаются из одного манифеста
+  `docs/version.json` по трём адресам подряд (raw.githubusercontent, GitHub Pages, jsDelivr),
+  поэтому проверка не зависит от того, что доступно у провайдера. Для Android сравнивается
+  `versionCode`, для ПК — версия из `package.json`.
+- **ПК-сборка публикуется автоматически.** CI собирает установщик и портативную версию и
+  кладёт их в релиз `desktop-latest` под постоянными именами `Metrobrowser-Setup.exe` и
+  `Metrobrowser-Portable.exe`; именно их скачивает «Центр обновления» и ставит поверх старой версии.
+- **Жидкое стекло действительно размывает.** На Android 12+ окна получают размытие фона
+  (`FLAG_BLUR_BEHIND`), в ПК-оболочке — полупрозрачные панели с кромкой и бликом.
+- **Квадратные иконки меню** на Android и в ПК-версии.
+- **Новый дизайн ПК-оболочки**: тёплая бумага и чернила, вермилионный акцент, вкладки в верхней
+  панели и меню-карточка по центру.
 
 ## Что нового в 1.3
 
@@ -147,7 +162,7 @@ GitHub Pages публикуется workflow-файлом `.github/workflows/pag
 
 | Workflow | Что делает |
 | --- | --- |
-| `windows.yml` | собирает `.exe` на `windows-latest`, кладёт в релиз `desktop-v1.0.0` |
+| `windows.yml` | собирает `.exe` на `windows-latest`, кладёт в релиз `desktop-latest` (постоянные ссылки для обновления из приложения) |
 | `android.yml` | собирает `.apk` на `ubuntu-latest`, кладёт в релиз `android-latest` (постоянная ссылка для обновления из приложения) |
 | `ios.yml` | собирает `.ipa` на `macos-latest`, кладёт в релиз `ios-v1.0.0` |
 | `pages.yml` | публикует сайт из `docs/` |

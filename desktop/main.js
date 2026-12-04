@@ -1,12 +1,14 @@
 /* Metrobrowser — главный процесс Electron.
    Окно с интерфейсом браузера, загрузки, горячие клавиши и контекстное меню. */
 
-const { app, BrowserWindow, Menu, ipcMain, net, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, ipcMain, net, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const APP_DIR = path.join(__dirname, '..', 'app');
 const isDev = !app.isPackaged;
+const MIN_WIDTH = 820;
+const MIN_HEIGHT = 520;
 
 let mainWindow = null;
 
@@ -14,12 +16,63 @@ function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
+/* Размер и положение окна запоминаются между запусками. */
+const windowStateFile = () => path.join(app.getPath('userData'), 'window.json');
+
+function readWindowState() {
+  try {
+    const state = JSON.parse(fs.readFileSync(windowStateFile(), 'utf8'));
+    if (!state || !Number.isFinite(state.width) || !Number.isFinite(state.height)) return {};
+    return {
+      width: Math.max(MIN_WIDTH, Math.round(state.width)),
+      height: Math.max(MIN_HEIGHT, Math.round(state.height)),
+      x: Number.isFinite(state.x) ? Math.round(state.x) : undefined,
+      y: Number.isFinite(state.y) ? Math.round(state.y) : undefined,
+      maximized: state.maximized === true,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function saveWindowState(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    const bounds = win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds();
+    fs.writeFileSync(
+      windowStateFile(),
+      JSON.stringify({ ...bounds, maximized: win.isMaximized() }),
+    );
+  } catch {
+    /* нет доступа к профилю — не критично */
+  }
+}
+
+/* Окно не должно открываться за пределами экрана (например, после смены монитора). */
+function visiblePosition(state) {
+  if (!Number.isFinite(state.x) || !Number.isFinite(state.y)) return {};
+  const area = screen.getDisplayMatching({
+    x: state.x,
+    y: state.y,
+    width: state.width,
+    height: state.height,
+  }).workArea;
+  const inside =
+    state.x + state.width > area.x + 80 &&
+    state.x < area.x + area.width - 80 &&
+    state.y + 40 > area.y &&
+    state.y < area.y + area.height - 40;
+  return inside ? { x: state.x, y: state.y } : {};
+}
+
 function createWindow() {
+  const state = readWindowState();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 860,
-    minWidth: 820,
-    minHeight: 520,
+    width: state.width || 1280,
+    height: state.height || 860,
+    ...visiblePosition(state),
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
     backgroundColor: '#f6f4ee',
     title: 'Metrobrowser',
     show: false,
@@ -36,7 +89,11 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(APP_DIR, 'index.html'));
-  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.once('ready-to-show', () => {
+    if (state.maximized) mainWindow.maximize();
+    mainWindow.show();
+  });
+  mainWindow.on('close', () => saveWindowState(mainWindow));
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -65,7 +122,7 @@ const SHORTCUT_KEYS = {
   '0': { key: '0', ctrlKey: true },
 };
 
-function shortcutsFor(contents, isChrome) {
+function shortcutsFor(contents) {
   contents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
     const accel = input.control || input.meta;
@@ -96,7 +153,7 @@ app.on('web-contents-created', (_event, contents) => {
   const type = contents.getType();
 
   if (type === 'webview') {
-    shortcutsFor(contents, false);
+    shortcutsFor(contents);
 
     contents.setWindowOpenHandler(({ url }) => {
       if (/^https?:/i.test(url)) send('mb:open-tab', url);
@@ -119,7 +176,7 @@ app.on('web-contents-created', (_event, contents) => {
       if (params.linkURL) {
         items.push(
           { label: 'Открыть ссылку в новой вкладке', click: () => send('mb:open-tab', params.linkURL) },
-          { label: 'Копировать адрес ссылки', click: () => contents.copyLinkAt?.(params.x, params.y) ?? require('electron').clipboard.writeText(params.linkURL) },
+          { label: 'Копировать адрес ссылки', click: () => clipboard.writeText(params.linkURL) },
           { type: 'separator' },
         );
       }
@@ -149,7 +206,7 @@ app.on('web-contents-created', (_event, contents) => {
       Menu.buildFromTemplate(items).popup({ window: mainWindow });
     });
   } else {
-    shortcutsFor(contents, true);
+    shortcutsFor(contents);
   }
 });
 
@@ -187,13 +244,14 @@ function wireSession() {
         payload.state = 'progress';
       } else {
         payload.state = 'interrupted';
+        payload.percent = 0;
       }
       send('mb:download', { ...payload });
     });
 
     item.once('done', (_e, state) => {
       payload.state = state === 'completed' ? 'done' : 'interrupted';
-      payload.percent = 1;
+      if (payload.state === 'done') payload.percent = 1;
       payload.path = item.getSavePath();
       send('mb:download', { ...payload });
     });
@@ -208,15 +266,20 @@ ipcMain.on('mb:open-external', (_e, url) => {
 
 /* Обновление на Windows: скачиваем установщик и запускаем его. */
 ipcMain.handle('mb:install-update', async (_event, url) => {
+  if (process.platform !== 'win32') return { ok: false, error: 'unsupported-platform' };
   const allowed = typeof url === 'string'
-    && /^https:\/\/(github\.com\/1metroharta\/|objects\.githubusercontent\.com\/)/i.test(url);
+    && /^https:\/\/github\.com\/1metroharta\/metrobrowser\/releases\//i.test(url)
+    && /\.(exe|msi)(\?.*)?$/i.test(url);
   if (!allowed) return { ok: false, error: 'bad-url' };
-  const target = path.join(app.getPath('temp'), 'Metrobrowser-Setup.exe');
+  const target = path.join(app.getPath('temp'), `Metrobrowser-Setup-${Date.now()}.exe`);
   try {
     const response = await net.fetch(url, { redirect: 'follow' });
     if (!response.ok) return { ok: false, error: `http ${response.status}` };
-    fs.writeFileSync(target, Buffer.from(await response.arrayBuffer()));
-    await shell.openPath(target);
+    const data = Buffer.from(await response.arrayBuffer());
+    if (data.length < 1024 * 1024) return { ok: false, error: 'short-file' };
+    fs.writeFileSync(target, data);
+    const failure = await shell.openPath(target);
+    if (failure) return { ok: false, error: failure };
     setTimeout(() => app.quit(), 1500);
     return { ok: true, file: target };
   } catch (error) {
@@ -229,6 +292,7 @@ ipcMain.on('mb:open-downloads', () => {
 });
 
 ipcMain.handle('mb:info', () => ({
+  platform: process.platform,
   version: app.getVersion(),
   electron: process.versions.electron,
   chrome: process.versions.chrome,

@@ -23,7 +23,6 @@ contextBridge.exposeInMainWorld('metrobrowser', {
     chrome: process.versions.chrome,
     node: process.versions.node,
   },
-  ready: () => ipcRenderer.send('mb:ready'),
   info: () => ipcRenderer.invoke('mb:info'),
   openExternal: (url) => ipcRenderer.send('mb:open-external', url),
   openDownloads: () => ipcRenderer.send('mb:open-downloads'),

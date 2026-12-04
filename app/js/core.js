@@ -61,9 +61,8 @@
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
   MB.APP_VERSION = '1.5.0';
-  MB.UPDATE_REPO = '1metroharta/metrobrowser';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
-  MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases';
+  MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe';
   MB.UPDATE_PAGE = 'https://github.com/1metroharta/metrobrowser/releases';
 
   /* Один манифест версий на все платформы. Читаем по очереди из нескольких
@@ -148,8 +147,6 @@
     panelTitle: $('panelTitle'),
     panelBody: $('panelBody'),
     translateBtn: $('translateBtn'),
-    updateState: null,
-    updateBadge: null,
     updateDialog: $('updateDialog'),
     updateBody: $('updateBody'),
     aboutDialog: $('aboutDialog'),
@@ -918,8 +915,10 @@
     }
     const channel = (platform !== 'web' && manifest[platform]) || {};
     const latest = String(channel.version || manifest.version || current);
-    const notes = String(manifest.notes || '');
-    const download = String(channel.url || '');
+    const notes = String(channel.notes || manifest.notes || '');
+    const download = String(
+      channel.url || (platform === 'desktop' ? MB.UPDATE_SETUP : platform === 'web' ? '' : MB.UPDATE_APK),
+    );
     const page = String(channel.page || manifest.page || MB.UPDATE_PAGE);
     return {
       ok: true,
@@ -929,6 +928,7 @@
       platform,
       notes,
       download,
+      portable: String(channel.portable || ''),
       page,
       source,
       checkedAt: new Date(),
@@ -946,9 +946,10 @@
     const bridge = window.metrobrowser;
     const info = result || (await MB.checkUpdate());
     const target = info.download || (platform === 'desktop' ? MB.UPDATE_SETUP : MB.UPDATE_APK);
-    const isInstaller = /\.(exe|msi|dmg|appimage)$/i.test(target);
+    const isInstaller = /\.(exe|msi)$/i.test(target);
+    const canInstall = platform === 'desktop' && bridge?.platform === 'win32';
 
-    if (platform === 'desktop' && isInstaller && bridge?.installUpdate) {
+    if (canInstall && isInstaller && bridge?.installUpdate) {
       MB.toast('Скачивается обновление…');
       try {
         const done = await bridge.installUpdate(target);

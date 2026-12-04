@@ -1,11 +1,14 @@
 name: Windows EXE
 
-# Запуск: добавление файла READY (или вручную из вкладки Actions), чтобы
-# сборка не стартовала на промежуточных коммитах.
 on:
   push:
     branches: [main]
-    paths: ['READY']
+    paths:
+      - 'app/**'
+      - 'desktop/**'
+      - 'build/**'
+      - 'package.json'
+      - '.github/workflows/windows.yml'
   workflow_dispatch:
 
 permissions:
@@ -15,9 +18,11 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Клонирование
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '20'
 
@@ -32,17 +37,30 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - uses: actions/upload-artifact@v4
+      - name: Постоянные имена файлов
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'Metrobrowser-Setup-*.exe' | Select-Object -First 1
+          $portable = Get-ChildItem dist -Filter 'Metrobrowser-Portable-*.exe' | Select-Object -First 1
+          if (-not $setup -or -not $portable) { throw 'Установщик или портативная версия не собрались' }
+          Copy-Item $setup.FullName dist/Metrobrowser-Setup.exe
+          Copy-Item $portable.FullName dist/Metrobrowser-Portable.exe
+
+      - name: Артефакт сборки
+        uses: actions/upload-artifact@v4
         with:
           name: metrobrowser-windows
           path: dist/*.exe
 
-      - uses: softprops/action-gh-release@v2
+      - name: Публикация в Releases
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: desktop-v1.0.0
-          name: Metrobrowser для Windows 1.0.0
+          tag_name: desktop-latest
+          name: Metrobrowser для ПК (последняя сборка)
           body: |
-            Установщик и портативная версия для Windows 10/11 (x64).
-            Файл не подписан: SmartScreen может предупредить.
+            Всегда свежие сборки для Windows 10/11 (x64): установщик и портативная версия.
+            Постоянные ссылки, по которым обновляется приложение:
+            `Metrobrowser-Setup.exe` и `Metrobrowser-Portable.exe`.
+            Файлы не подписаны сертификатом: SmartScreen может предупредить.
             Поиск по умолчанию: MetroSearch.
           files: dist/*.exe
