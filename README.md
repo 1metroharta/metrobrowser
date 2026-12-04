@@ -15,7 +15,7 @@
 | Android 8.0+ | `.apk` | [Releases → android-latest](https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk) |
 | iPhone / iPad | PWA за 20 секунд + `.ipa` без подписи | [Сайт → установить](https://1metroharta.github.io/metrobrowser/#ios-free) |
 
-## Что нового в 1.5
+## Что нового в 1.5.1
 
 - **Центр обновления работает на всех платформах.** Версии читаются из одного манифеста
   `docs/version.json` по трём адресам подряд (raw.githubusercontent, GitHub Pages, jsDelivr),

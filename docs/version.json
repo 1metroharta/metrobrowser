@@ -1,17 +1,17 @@
 {
   "schema": 1,
-  "version": "1.5.0",
+  "version": "1.5.1",
   "published": "2026-12-04",
   "notes": "Новый дизайн, жидкое стекло, полный центр обновлений, своя главная страница и сборка для Linux.",
   "android": {
-    "version": "1.5.0",
-    "versionCode": 8,
+    "version": "1.5.1",
+    "versionCode": 9,
     "minSdk": 26,
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/android-latest"
   },
   "desktop": {
-    "version": "1.5.0",
+    "version": "1.5.1",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe",
     "portable": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Portable.exe",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"
@@ -21,7 +21,7 @@
     "page": "https://github.com/1metroharta/metrobrowser/releases"
   },
   "linux": {
-    "version": "1.5.0",
+    "version": "1.5.1",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage",
     "arm64": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-arm64.AppImage",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"
