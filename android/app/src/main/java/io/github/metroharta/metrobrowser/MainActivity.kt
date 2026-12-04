@@ -3168,8 +3168,10 @@ class MainActivity : Activity() {
         return 0
     }
 
+    /* Сначала проверяем и только потом показываем окно — иначе на долю секунды
+       открывалось «не удалось проверить», а сверху появлялось второе окно. */
     private fun showUpdateCenter() {
-        showUpdateDialog(null)
+        toast("Проверяем обновления…")
         checkForUpdates(true)
     }
 
