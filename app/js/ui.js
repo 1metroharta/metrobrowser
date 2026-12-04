@@ -1029,9 +1029,10 @@
       </div>
       <div class="settingsGroup">
         <h3>Ещё</h3>
+        <button class="setRow" type="button" data-open-panel="extensions"><span class="setRow__label"><b>Расширения Chrome</b><small>Chrome Web Store и .crx</small></span><span class="setRow__value">›</span></button>
         <button class="setRow" type="button" data-open-panel="keys"><span class="setRow__label"><b>Горячие клавиши</b><small>всё с клавиатуры</small></span></button>
         <button class="setRow" type="button" data-update><span class="setRow__label"><b>Центр обновления</b><small>проверить новую версию</small></span></button>
-        <button class="setRow" type="button" data-about><span class="setRow__label"><b>О браузере</b><small>версия ${esc(MB.APP_VERSION)}</small></span></button>
+        <button class="setRow" type="button" data-about><span class="setRow__label"><b>О браузере</b><small>версия ${esc(MB.DISPLAY_VERSION || MB.APP_VERSION)}</small></span></button>
       </div>`;
   };
 
@@ -1145,16 +1146,145 @@
     });
   };
 
-  const renderExtensions = () => {
+  const renderExtensions = async () => {
+    const bridge = window.metrobrowser?.extensions;
+    if (!bridge) {
+      el.panelBody.innerHTML = `
+        <div class="aboutHero">
+          <span class="menu__ico menu__ico--blue" style="width:56px;height:56px;border-radius:18px">
+            <svg viewBox="0 0 24 24" aria-hidden="true" style="width:30px;height:30px"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          </span>
+          <b>Расширения Chrome</b>
+          <span>Доступны в приложении для Windows и Linux. В веб-версии и на телефоне Chrome-расширения не запускаются.</span>
+        </div>`;
+      return;
+    }
+
+    el.panelBody.innerHTML = '<p class="sheet__text">Загружаем расширения…</p>';
+    let result;
+    try {
+      result = await bridge.list();
+    } catch (error) {
+      result = { ok: false, error: String(error && error.message ? error.message : error) };
+    }
+    if (currentPanel !== 'extensions') return;
+
+    const items = result?.items || [];
     el.panelBody.innerHTML = `
-      <div class="aboutHero">
-        <span class="menu__ico menu__ico--blue" style="width:56px;height:56px;border-radius:18px">
-          <svg viewBox="0 0 24 24" aria-hidden="true" style="width:30px;height:30px"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      <div class="extHero">
+        <span class="extHero__ico">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
         </span>
-        <b>Расширения скоро</b>
-        <span>Каталог, установка в один тап и управление разрешениями — в следующем обновлении.</span>
+        <div><b>Установщик расширений Chrome</b><small>Ссылка из Chrome Web Store, ID расширения или файл .crx. Расширения работают во вкладках браузера.</small></div>
       </div>
-      <p class="sheet__text">Пока расширения не поддерживаются: браузер специально остаётся лёгким и без фоновых скриптов.</p>`;
+      <div class="extInstall">
+        <div class="extInstall__row">
+          <input type="url" data-ext-url placeholder="https://chromewebstore.google.com/detail/…" spellcheck="false">
+          <button type="button" data-ext-install>Установить</button>
+        </div>
+        <button class="extFileBtn" type="button" data-ext-file>Установить из файла .crx</button>
+        <p class="extError" data-ext-error ${result?.ok === false ? '' : 'hidden'}>${esc(result?.error || '')}</p>
+      </div>
+      <div class="extList">
+        ${
+          items.length
+            ? items
+                .map(
+                  (item) => `
+          <div class="extCard" data-ext-id="${esc(item.id)}">
+            <span class="extCard__ico">${esc(String(item.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>
+            <span class="extCard__main"><b>${esc(item.name)}</b><small>v${esc(item.version)} · ${item.enabled ? 'включено' : 'выключено'}</small></span>
+            <span class="extCard__actions">
+              <label class="switch" title="${item.enabled ? 'Выключить' : 'Включить'}"><input type="checkbox" data-ext-toggle ${item.enabled ? 'checked' : ''}><i></i></label>
+              <button type="button" data-ext-remove title="Удалить" aria-label="Удалить">✕</button>
+            </span>
+          </div>`,
+                )
+                .join('')
+            : '<p class="extEmpty">Пока ни одного расширения. Вставьте ссылку из Chrome Web Store выше.</p>'
+        }
+      </div>
+      <p class="extNote">Расширения получают доступ к открытым страницам. Ставьте только те, которым доверяете. После установки перезапуск не нужен.</p>`;
+
+    const errorBox = el.panelBody.querySelector('[data-ext-error]');
+    const showError = (message) => {
+      if (!errorBox) return;
+      errorBox.hidden = !message;
+      errorBox.textContent = message || '';
+    };
+
+    el.panelBody.querySelector('[data-ext-install]')?.addEventListener('click', async (event) => {
+      const input = el.panelBody.querySelector('[data-ext-url]');
+      const value = String(input?.value || '').trim();
+      if (!value) {
+        showError('Вставьте ссылку Chrome Web Store или ID расширения.');
+        input?.focus();
+        return;
+      }
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.textContent = 'Устанавливаем…';
+      showError('');
+      try {
+        const installed = await bridge.installUrl(value);
+        if (!installed?.ok) showError(installed?.error || 'Не удалось установить расширение.');
+        else {
+          MB.toast(`Расширение установлено: ${installed.item?.name || 'готово'}`);
+          await renderExtensions();
+        }
+      } catch (error) {
+        showError(String(error && error.message ? error.message : error));
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Установить';
+      }
+    });
+
+    el.panelBody.querySelector('[data-ext-file]')?.addEventListener('click', async () => {
+      showError('');
+      try {
+        const installed = await bridge.installFile();
+        if (installed?.canceled) return;
+        if (!installed?.ok) showError(installed?.error || 'Не удалось установить файл.');
+        else {
+          MB.toast(`Расширение установлено: ${installed.item?.name || 'готово'}`);
+          await renderExtensions();
+        }
+      } catch (error) {
+        showError(String(error && error.message ? error.message : error));
+      }
+    });
+
+    el.panelBody.querySelectorAll('[data-ext-toggle]').forEach((input) => {
+      input.addEventListener('change', async () => {
+        const card = input.closest('[data-ext-id]');
+        const id = card?.dataset.extId;
+        const enabled = input.checked;
+        const response = await bridge.toggle(id, enabled);
+        if (!response?.ok) {
+          input.checked = !enabled;
+          MB.toast(response?.error || 'Не удалось переключить расширение');
+          return;
+        }
+        MB.toast(enabled ? 'Расширение включено' : 'Расширение выключено');
+        await renderExtensions();
+      });
+    });
+
+    el.panelBody.querySelectorAll('[data-ext-remove]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const card = button.closest('[data-ext-id]');
+        const id = card?.dataset.extId;
+        if (!id) return;
+        const response = await bridge.remove(id);
+        if (!response?.ok) {
+          MB.toast(response?.error || 'Не удалось удалить расширение');
+          return;
+        }
+        MB.toast('Расширение удалено');
+        await renderExtensions();
+      });
+    });
   };
 
   const renderPrivacy = () => {

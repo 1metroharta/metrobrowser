@@ -1,6 +1,6 @@
 {
   "name": "metrobrowser",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "description": "Metrobrowser — браузер проекта Metro с поиском MetroSearch",
   "author": "1metroharta",
@@ -14,6 +14,9 @@
     "sync-home": "node tools/sync-home.mjs",
     "dist": "electron-builder --win nsis portable",
     "dist:linux": "electron-builder --linux AppImage --x64 --arm64"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
   },
   "devDependencies": {
     "electron": "^32.2.6",

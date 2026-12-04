@@ -718,12 +718,14 @@ html[data-theme='dark'] .dockbar { box-shadow: 0 -12px 30px -18px #000; }
 .menu__grid:first-of-type .menu__tile:nth-child(3) .menu__ico { color: var(--ok); background: rgba(22, 121, 92, 0.1); border-color: rgba(22, 121, 92, 0.24); }
 .menu__tile > span { font-size: 11px; line-height: 1.3; color: var(--ink-soft); }
 .menu__rule { height: 1px; margin: 0 4px; background: var(--line); }
+.menu__rule--top { height: 2px; margin: 5px 2px 3px; border-radius: 2px; background: linear-gradient(90deg, var(--red), var(--amber), var(--blue)); opacity: 0.75; }
+.menu__rule--bottom { height: 2px; margin: auto 2px 5px; border-radius: 2px; background: linear-gradient(90deg, var(--blue), var(--amber), var(--red)); opacity: 0.75; }
 .menu__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: auto;
   padding: 8px 4px 0;
+  border-top: 1px solid transparent;
   font-size: 10.5px;
   color: var(--muted);
 }
@@ -783,7 +785,8 @@ html[data-theme='dark'] .dockbar { box-shadow: 0 -12px 30px -18px #000; }
   gap: 11px;
   max-height: 74vh;
   padding: 10px 18px 18px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .sheet__text { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .sheet__versions {
@@ -1400,20 +1403,23 @@ html[data-theme='dark'] .dockbar { box-shadow: 0 -12px 30px -18px #000; }
   .dockbar__item--menu { background: var(--field); }
 
   .menu {
-    display: grid;
-    place-items: center;
-    padding: 24px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
   }
   .menu__panel {
     position: relative;
     inset: auto;
-    width: min(780px, calc(100vw - 48px));
-    max-height: 86vh;
+    width: min(900px, calc(100vw - 48px));
+    height: min(58vh, 520px);
+    max-height: calc(100vh - 40px);
     padding: 20px 22px 16px;
     border: 1px solid var(--line);
-    border-radius: 20px;
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
     box-shadow: var(--shadow-lg);
-    animation: dialogIn 0.26s cubic-bezier(0.2, 0.9, 0.2, 1);
+    animation: sheetUp 0.32s cubic-bezier(0.2, 0.9, 0.2, 1);
   }
   .menu__grid { gap: 4px; padding: 8px; }
   .menu__tile { gap: 10px; padding: 14px 8px 12px; }
@@ -1430,7 +1436,7 @@ html[data-theme='dark'] .dockbar { box-shadow: 0 -12px 30px -18px #000; }
 }
 
 @media (min-width: 1200px) {
-  .menu__panel { width: min(840px, calc(100vw - 48px)); }
+  .menu__panel { width: min(960px, calc(100vw - 48px)); }
   .tabgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
@@ -1693,3 +1699,80 @@ html[data-animations='off'] *::after {
   border: 1px solid var(--line); background: var(--field); color: var(--ink);
   font: inherit; line-height: 1.5;
 }
+
+/* ── Расширения Chrome ───────────────────────────────────── */
+.extHero {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(47, 98, 216, 0.13), transparent 60%),
+    var(--field);
+}
+.extHero__ico {
+  display: grid; place-items: center;
+  width: 48px; height: 48px; border-radius: 15px;
+  color: var(--blue);
+  background: rgba(47, 98, 216, 0.12);
+  border: 1px solid rgba(47, 98, 216, 0.24);
+}
+.extHero b { display: block; font-size: 14px; }
+.extHero small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); line-height: 1.45; }
+.extInstall { display: grid; gap: 8px; margin-top: 12px; }
+.extInstall__row { display: flex; gap: 8px; }
+.extInstall input {
+  flex: 1; min-width: 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit; font-size: 12.5px;
+}
+.extInstall__row button, .extFileBtn {
+  flex: none;
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: var(--red); color: #fff;
+  font-size: 12.5px; font-weight: 650;
+  cursor: pointer;
+}
+.extFileBtn { width: 100%; background: var(--field); color: var(--ink); border-color: var(--line); }
+.extError { margin: 0; font-size: 11.5px; color: var(--red); }
+.extList { display: grid; gap: 8px; margin-top: 12px; }
+.extCard {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--field);
+  animation: tileIn 0.3s ease both;
+}
+.extCard__ico {
+  display: grid; place-items: center;
+  width: 38px; height: 38px; border-radius: 10px;
+  background: rgba(22, 121, 92, 0.12);
+  color: var(--ok);
+  font-size: 14px; font-weight: 800;
+}
+.extCard__main { min-width: 0; }
+.extCard__main b { display: block; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extCard__main small { display: block; margin-top: 1px; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extCard__actions { display: flex; align-items: center; gap: 6px; }
+.extCard__actions button {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center;
+  background: var(--panel); border: 1px solid var(--line);
+  color: var(--muted); cursor: pointer;
+}
+.extCard__actions button:hover { color: var(--red); border-color: rgba(226, 58, 30, 0.35); }
+.extEmpty { margin: 4px 0 0; padding: 16px; text-align: center; font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 13px; }
+.extNote { margin: 10px 0 0; font-size: 10.5px; line-height: 1.5; color: var(--muted); }

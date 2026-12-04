@@ -29,6 +29,13 @@ contextBridge.exposeInMainWorld('metrobrowser', {
   openIncognito: () => ipcRenderer.send('mb:open-incognito'),
   openDownloads: () => ipcRenderer.send('mb:open-downloads'),
   installUpdate: (url) => ipcRenderer.invoke('mb:install-update', url),
+  extensions: {
+    list: () => ipcRenderer.invoke('mb:extensions-list'),
+    installUrl: (url) => ipcRenderer.invoke('mb:extensions-install-url', url),
+    installFile: () => ipcRenderer.invoke('mb:extensions-install-file'),
+    toggle: (id, enabled) => ipcRenderer.invoke('mb:extensions-toggle', id, enabled),
+    remove: (id) => ipcRenderer.invoke('mb:extensions-remove', id),
+  },
   onDownload: (callback) => ipcRenderer.on('mb:download', (_event, payload) => callback(payload)),
   onShortcut: (callback) => ipcRenderer.on('mb:shortcut', (_event, payload) => callback(payload)),
 });

@@ -4,6 +4,7 @@
 const { app, BrowserWindow, Menu, clipboard, ipcMain, net, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const extensions = require('./extensions');
 
 const APP_DIR = path.join(__dirname, '..', 'app');
 const isDev = !app.isPackaged;
@@ -311,6 +312,13 @@ ipcMain.on('mb:open-external', (_e, url) => {
 
 ipcMain.on('mb:open-incognito', () => createIncognitoWindow());
 
+/* Расширения Chrome */
+ipcMain.handle('mb:extensions-list', () => extensions.list());
+ipcMain.handle('mb:extensions-install-url', (_event, url) => extensions.installFromUrl(url));
+ipcMain.handle('mb:extensions-install-file', () => extensions.installFromFileDialog());
+ipcMain.handle('mb:extensions-toggle', (_event, id, enabled) => extensions.toggle(String(id || ''), Boolean(enabled)));
+ipcMain.handle('mb:extensions-remove', (_event, id) => extensions.remove(String(id || '')));
+
 /* Обновление на Windows: скачиваем установщик и запускаем его. */
 ipcMain.handle('mb:install-update', async (_event, url) => {
   if (process.platform !== 'win32') return { ok: false, error: 'unsupported-platform' };
@@ -358,8 +366,9 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus();
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     wireSession();
+    try { await extensions.init(); } catch { /* расширения не должны мешать запуску */ }
     Menu.setApplicationMenu(null);
     createWindow();
 

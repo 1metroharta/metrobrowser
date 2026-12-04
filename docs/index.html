@@ -14,8 +14,8 @@
 <meta property="og:description" content="Браузер проекта Metro. Жидкое стекло, обои и MetroSearch. Windows, Android, iOS.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="./icon-512.png">
-<link rel="stylesheet" href="./styles.css?v=25">
-<meta property="version" content="B1.5.2">
+<link rel="stylesheet" href="./styles.css?v=29">
+<meta property="version" content="B1.5.2.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Metrobrowser">
@@ -29,11 +29,13 @@
   <a class="logo" href="./">
     <img src="./icon-192.png" alt="" width="30" height="30">
     <span>Metro<b>browser</b></span>
-    <i class="ver">B1.5.2</i>
+    <i class="ver">B1.5.2.1</i>
   </a>
   <nav class="topbar__nav">
     <a href="#whatsnew">Что нового</a>
+      <a href="#extensions">Расширения</a>
     <a href="#features">Возможности</a>
+    <a href="#extensions">Расширения</a>
     <a href="#download">Скачать</a>
     <a href="#metrosearch">MetroSearch</a>
   </nav>
@@ -52,7 +54,7 @@
     </div>
     <div class="hero__grid">
       <div class="hero__text reveal">
-        <p class="eyebrow"><span class="dot dot--red pulse"></span> Проект Metro · версия B1.5.2</p>
+        <p class="eyebrow"><span class="dot dot--red pulse"></span> Проект Metro · версия B1.5.2.1</p>
         <h1>Браузер,<br>который знает<br><em>дорогу</em></h1>
         <p class="lede">
           Живые обои на главной, жидкое стекло на панелях и вкладки-папки — всё, чтобы интернет
@@ -107,9 +109,16 @@
     </div>
   </section>
 
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee__track">
+      <span>живое стекло</span><i>✳</i><span>вкладки-папки</span><i>✳</i><span>MetroSearch</span><i>✳</i><span>расширения Chrome</span><i>✳</i><span>25 обоев</span><i>✳</i><span>без аккаунта</span><i>✳</i>
+      <span>живое стекло</span><i>✳</i><span>вкладки-папки</span><i>✳</i><span>MetroSearch</span><i>✳</i><span>расширения Chrome</span><i>✳</i><span>25 обоев</span><i>✳</i><span>без аккаунта</span><i>✳</i>
+    </div>
+  </div>
+
   <section class="section" id="whatsnew">
     <header class="section__head reveal">
-      <p class="eyebrow"><span class="dot"></span> Обновление B1.5.2</p>
+      <p class="eyebrow"><span class="dot"></span> Обновление B1.5.2.1</p>
       <h2>Что нового</h2>
       <p>Центр обновления теперь работает на всех платформах: версия проверяется по одному манифесту и приходит прямо в браузер. Жидкое стекло стало глубже, а у ПК-версии — новый дизайн: тёплая бумага, чернила и вермилионный акцент.</p>
     </header>
@@ -150,8 +159,8 @@
       </article>
       <article class="showcase__card tilt reveal">
         <span class="showcase__icon">☰</span>
-        <h3>Меню на весь экран</h3>
-        <p>Двенадцать разделов сеткой: избранное, журнал, загрузки, параметры и приватная вкладка.</p>
+        <h3>Меню снизу</h3>
+        <p>Половина экрана снизу: крупные Загрузки, Журнал, Избранное и Параметры, ниже — остальные разделы и две черты-разделителя.</p>
       </article>
       <article class="showcase__card tilt reveal">
         <span class="showcase__icon">↓</span>
@@ -220,6 +229,31 @@
     </div>
   </section>
 
+  <section class="section section--ext" id="extensions">
+    <header class="section__head reveal">
+      <p class="eyebrow"><span class="dot"></span> Новое в B1.5.2.1</p>
+      <h2>Расширения Chrome</h2>
+      <p>Теперь Metrobrowser умеет ставить расширения из Chrome Web Store и из файла <code>.crx</code>. Управление — в отдельной вкладке «Расширения»: включить, выключить или удалить в один клик.</p>
+    </header>
+    <div class="extShowcase">
+      <div class="extMock reveal">
+        <div class="extMock__bar"><i></i><i></i><i></i><span>Metrobrowser · Расширения</span></div>
+        <div class="extMock__body">
+          <div class="extMock__hero"><b>Установщик расширений Chrome</b><small>Ссылка из Chrome Web Store, ID или файл .crx</small></div>
+          <div class="extMock__input"><span>https://chromewebstore.google.com/detail/…</span><b>Установить</b></div>
+          <div class="extMock__row"><span class="extMock__ava">A</span><div><b>Adblock</b><small>v5.2 · включено</small></div><span class="extMock__switch is-on"></span></div>
+          <div class="extMock__row"><span class="extMock__ava extMock__ava--violet">T</span><div><b>Тёмная тема</b><small>v1.4 · включено</small></div><span class="extMock__switch is-on"></span></div>
+          <div class="extMock__row"><span class="extMock__ava extMock__ava--amber">P</span><div><b>Пароли</b><small>v2.0 · выключено</small></div><span class="extMock__switch"></span></div>
+        </div>
+      </div>
+      <div class="extPoints">
+        <article class="extPoint reveal"><span>01</span><div><h3>Chrome Web Store</h3><p>Вставьте ссылку на расширение — Metrobrowser скачает и установит его. Без открытия стороннего браузера.</p></div></article>
+        <article class="extPoint reveal"><span>02</span><div><h3>Свой .crx</h3><p>Локальный установщик для тех же файлов, что использует Chrome. Подходит для внутренних расширений.</p></div></article>
+        <article class="extPoint reveal"><span>03</span><div><h3>Полный контроль</h3><p>Отдельная вкладка со списком: версия, состояние, переключатель и удаление. Всё хранится на устройстве.</p></div></article>
+      </div>
+    </div>
+  </section>
+
   <section class="section section--download" id="download">
     <header class="section__head reveal">
       <h2>Скачать</h2>
@@ -231,7 +265,7 @@
         <header>
           <span class="dl__badge">Windows</span>
           <h3>Metrobrowser для Windows</h3>
-          <p class="dl__size">Windows 10/11 · x64 · версия B1.5.2 · установщик и портативная версия</p>
+          <p class="dl__size">Windows 10/11 · x64 · версия B1.5.2.1 · установщик и портативная версия</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe">Скачать .exe</a>
@@ -244,7 +278,7 @@
         <header>
           <span class="dl__badge dl__badge--linux">Linux</span>
           <h3>Metrobrowser для Linux</h3>
-          <p class="dl__size">AppImage · x86_64 и arm64 · версия B1.5.2 · без установки</p>
+          <p class="dl__size">AppImage · x86_64 и arm64 · версия B1.5.2.1 · без установки</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" data-linux-download href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage">Скачать AppImage</a>
@@ -257,7 +291,7 @@
         <header>
           <span class="dl__badge">Android</span>
           <h3>Metrobrowser для Android</h3>
-          <p class="dl__size">Android 8.0+ · версия B1.5.2 · APK с постоянной подписью: обновления ставятся поверх</p>
+          <p class="dl__size">Android 8.0+ · версия B1.5.2.1 · APK с постоянной подписью: обновления ставятся поверх</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk">Скачать .apk</a>
@@ -372,7 +406,7 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
     </details>
     <details>
       <summary>Можно ли ставить расширения?</summary>
-      <p>Пока нет — и мы убрали «Расширения» из меню, чтобы не обещать лишнего. Каталог появится, когда будет готов, и не будет мешать браузеру оставаться лёгким.</p>
+      <p>Да, в ПК-версии. Откройте «Расширения» в меню, вставьте ссылку из Chrome Web Store или выберите файл <code>.crx</code>. Расширения работают во вкладках и управляются в том же разделе. На Android и iOS Chrome-расширения не поддерживаются.</p>
     </details>
   </section>
 </main>
@@ -391,6 +425,7 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
       <a href="https://1metroharta.github.io/metrochat/">MetroChat</a>
       <a href="#download">Скачать</a>
       <a href="#whatsnew">Что нового</a>
+      <a href="#extensions">Расширения</a>
     </div>
   </div>
   <p class="footer__fine">© <span data-year>2026</span> Metro project · MIT · сделано с уважением к тишине</p>
@@ -402,6 +437,6 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
   <button type="button" data-ios-hint-close aria-label="Скрыть">✕</button>
 </div>
 
-<script src="./app.js?v=17" type="module"></script>
+<script src="./app.js?v=20" type="module"></script>
 </body>
 </html>

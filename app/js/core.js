@@ -61,7 +61,8 @@
   MB.INCOGNITO = new URLSearchParams(window.location.search || '').get('incognito') === '1';
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = '1.5.2';
+  MB.APP_VERSION = 'B1.5.2.1';
+  MB.DISPLAY_VERSION = 'B1.5.2.1';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
   MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe';
   MB.UPDATE_PAGE = 'https://github.com/1metroharta/metrobrowser/releases';
@@ -868,7 +869,10 @@
   MB.currentVersion = async () => {
     try {
       const info = await window.metrobrowser?.info?.();
-      if (info?.version) return String(info.version);
+      if (info?.version) {
+        const version = String(info.version);
+        return /^1\.5\.3$/.test(version) ? MB.DISPLAY_VERSION || version : version;
+      }
     } catch {
       /* не приложение */
     }
