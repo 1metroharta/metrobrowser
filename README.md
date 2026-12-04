@@ -11,8 +11,9 @@
 | Платформа | Формат | Где взять |
 | --- | --- | --- |
 | Windows 10/11 | `.exe` (установщик и портативная версия) | [Releases → desktop-latest](https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe) |
+| Linux (x86_64 / arm64) | `.AppImage` без установки | [Releases → desktop-latest](https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage) |
 | Android 8.0+ | `.apk` | [Releases → android-latest](https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk) |
-| iPhone / iPad | `.ipa` без подписи + PWA | [Releases → ios-v1.0.0](https://github.com/1metroharta/metrobrowser/releases/download/ios-v1.0.0/metrobrowser.ipa) |
+| iPhone / iPad | PWA за 20 секунд + `.ipa` без подписи | [Сайт → установить](https://1metroharta.github.io/metrobrowser/#ios-free) |
 
 ## Что нового в 1.5
 
@@ -28,6 +29,17 @@
 - **Квадратные иконки меню** на Android и в ПК-версии.
 - **Новый дизайн ПК-оболочки**: тёплая бумага и чернила, вермилионный акцент, вкладки в верхней
   панели и меню-карточка по центру.
+- **Меню — только квадраты.** Прямоугольные строки убраны, лишние пункты тоже; обновление
+  показывается красной точкой у кнопки меню и баннером «Вышло обновление» в самом верху.
+- **Полный центр обновлений.** Один манифест на все платформы, проверка по нескольким адресам,
+  резервные источники, версии Windows/Linux/Android/iPhone и подсказка, какой файл скачивать.
+- **Своя главная страница.** В настройках можно указать любой адрес — он будет открываться
+  кнопкой «Главная» и в новых вкладках; встроенная возвращается одной кнопкой.
+- **Linux.** CI собирает AppImage для x86_64 и arm64; сайт сам определяет архитектуру.
+- **Стабильность.** Вкладки сохраняются чаще (включая уход в фон), восстанавливаются по очереди,
+  а упавшая вкладка перезапускается без падения всего браузера.
+- **iPhone проще.** Основной способ — PWA: Safari → «Поделиться» → «На экран „Домой“»,
+  без ПК, Apple ID и подписи.
 
 ## Что нового в 1.3
 

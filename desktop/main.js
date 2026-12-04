@@ -155,6 +155,19 @@ app.on('web-contents-created', (_event, contents) => {
   if (type === 'webview') {
     shortcutsFor(contents);
 
+    /* Процесс страницы может упасть (нехватка памяти, тяжёлый сайт).
+       Перезагружаем только эту вкладку — окно и остальные вкладки живы. */
+    contents.on('render-process-gone', (_event, details) => {
+      if (details && details.reason === 'clean-exit') return;
+      const url = contents.getURL();
+      send('mb:webview-crashed', { url });
+      if (!url || url === 'about:blank') return;
+      setTimeout(() => {
+        if (contents.isDestroyed()) return;
+        contents.loadURL(url).catch(() => {});
+      }, 600);
+    });
+
     contents.setWindowOpenHandler(({ url }) => {
       if (/^https?:/i.test(url)) send('mb:open-tab', url);
       else if (/^(mailto|tel):/i.test(url)) shell.openExternal(url);
@@ -293,6 +306,7 @@ ipcMain.on('mb:open-downloads', () => {
 
 ipcMain.handle('mb:info', () => ({
   platform: process.platform,
+  arch: process.arch,
   version: app.getVersion(),
   electron: process.versions.electron,
   chrome: process.versions.chrome,

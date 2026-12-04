@@ -44,6 +44,7 @@ import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebStorage
@@ -108,6 +109,7 @@ class MainActivity : Activity() {
     private var fontScale = 100
     private var searchEngine = "MetroSearch"
     private var glassMode = false
+    private var homeUrl = ""
     private val uiHandler = Handler(Looper.getMainLooper())
 
     private val tabs = mutableListOf<Tab>()
@@ -221,6 +223,7 @@ class MainActivity : Activity() {
         fontScale = prefs.getInt("font_scale", 100)
         searchEngine = prefs.getString("engine", "MetroSearch") ?: "MetroSearch"
         glassMode = prefs.getBoolean("glass", false)
+        homeUrl = prefs.getString("home_url", "").orEmpty()
         loadLists()
 
         address = findViewById(R.id.address)
@@ -254,17 +257,172 @@ class MainActivity : Activity() {
         bottomBar.post { checkForUpdates(false) }
     }
 
+    /* Своя главная страница: адрес из настроек или встроенная. */
+    private fun homeTarget(): String = homeUrl.ifBlank { HOME_URL }
+
+    private fun homeLabel(): String = if (homeUrl.isBlank()) "встроенная, можно поставить свою" else hostOf(homeUrl)
+
+    private fun pickHomePage() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = surface(24)
+        }
+        root.addView(sheetHeader("Главная страница", "что открывать кнопкой «Главная» и в новых вкладках") { dialog.dismiss() })
+        val input = EditText(this).apply {
+            hint = "https://example.com"
+            setText(homeUrl)
+            setSingleLine(true)
+            textSize = 14f
+            setTextColor(getColor(R.color.ink))
+            setHintTextColor(getColor(R.color.muted))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(R.color.soft, 12)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) }
+        }
+        root.addView(input)
+        fun save(url: String) {
+            homeUrl = url
+            prefs.edit().putString("home_url", url).apply()
+            dialog.dismiss()
+            toast(if (url.isBlank()) "Главная: встроенная страница" else "Главная: ${hostOf(url)}")
+        }
+        root.addView(TextView(this).apply {
+            text = "Сохранить"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.panel))
+            setPadding(0, dp(13), 0, dp(13))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                colors = intArrayOf(getColor(R.color.red), getColor(R.color.amber))
+                orientation = GradientDrawable.Orientation.LEFT_RIGHT
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+            setOnClickListener {
+                val raw = input.text.toString().trim()
+                save(if (raw.isBlank() || raw.contains("://")) raw else "https://$raw")
+            }
+        })
+        root.addView(TextView(this).apply {
+            text = "Встроенная главная"
+            textSize = 12.5f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(12), 0, dp(4))
+            setOnClickListener { save("") }
+        })
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setGravity(Gravity.BOTTOM)
+        dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+    }
+
+    private fun pickFontScale() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+            background = surface(24)
+        }
+        root.addView(sheetHeader("Размер текста", "для всех открытых сайтов") { dialog.dismiss() })
+        val value = TextView(this).apply {
+            text = "$fontScale%"
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.ink))
+            setPadding(0, dp(18), 0, dp(18))
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun apply(next: Int) {
+            fontScale = next.coerceIn(70, 180)
+            prefs.edit().putInt("font_scale", fontScale).apply()
+            tabs.forEach { it.webView.settings.textZoom = fontScale }
+            value.text = "$fontScale%"
+        }
+        row.addView(TextView(this).apply {
+            text = "A−"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.ink))
+            background = rounded(R.color.soft, 14)
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(46)).apply { marginEnd = dp(14) }
+            setOnClickListener { apply(fontScale - 10) }
+        })
+        row.addView(TextView(this).apply {
+            text = "A+"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.ink))
+            background = rounded(R.color.soft, 14)
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(46)).apply { marginStart = dp(14) }
+            setOnClickListener { apply(fontScale + 10) }
+        })
+        root.addView(row)
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setGravity(Gravity.CENTER)
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.82f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+    }
+
     /* ── Нижняя панель ───────────────────────────────────── */
 
     private fun buildBottomBar() {
         bottomBar.removeAllViews()
-        bottomBar.addView(dockItem(R.drawable.ic_home, getString(R.string.home)) { navigate(START_URL) })
+        bottomBar.addView(dockItem(R.drawable.ic_home, getString(R.string.home)) { navigate(homeTarget()) })
         bottomBar.addView(dockItem(R.drawable.ic_reload, "Обновить") {
             val view = activeTab?.webView ?: return@dockItem
             if (view.progress < 100) view.stopLoading() else view.reload()
         })
         bottomBar.addView(dockItemWithBadge(R.drawable.ic_tabs, "Вкладки") { showTabs() })
-        bottomBar.addView(dockItem(R.drawable.ic_more, "Меню") { showMainMenu() })
+        val menuItem = dockItem(R.drawable.ic_more, "Меню") { showMainMenu() }
+        if (updateAvailable) {
+            val wrap = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            menuItem.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            wrap.addView(menuItem)
+            wrap.addView(View(this).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(8), dp(8)).apply {
+                    gravity = Gravity.TOP or Gravity.END
+                    topMargin = dp(8)
+                    marginEnd = dp(19)
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(getColor(R.color.red))
+                }
+            })
+            bottomBar.addView(wrap)
+        } else {
+            bottomBar.addView(menuItem)
+        }
     }
 
     private fun dockItem(iconRes: Int, label: String, action: (View) -> Unit): View {
@@ -351,7 +509,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
         configure(webView, tab)
-        val target = url ?: START_URL
+        val target = url ?: homeTarget()
         if (isHome(target)) tab.title = "Главная страница"
         webView.loadUrl(target)
         if (select) selectTab(tab)
@@ -397,6 +555,27 @@ class MainActivity : Activity() {
                     return false
                 }
                 return openExternally(uri)
+            }
+
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                if (view == null) return true
+                val broken = tabs.firstOrNull { it.webView === view }
+                val url = broken?.url.orEmpty()
+                val incognito = broken?.incognito ?: false
+                tabs.removeAll { it.webView === view }
+                try {
+                    webContainer.removeView(view)
+                    view.destroy()
+                } catch (error: Exception) {
+                    /* процесс уже завершён */
+                }
+                if (!isFinishing) {
+                    createTab(url.ifBlank { homeTarget() }, incognito = incognito)
+                    toast("Вкладка перезапущена после сбоя")
+                }
+                renderChips()
+                saveSession()
+                return true
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -570,9 +749,9 @@ class MainActivity : Activity() {
                 /* Настоящее стекло: панели полупрозрачные, сквозь них видно
                    страницу, а тонкая кромка ловит «блик». */
                 colors = intArrayOf(
-                    withAlpha(getColor(R.color.panel), 0.86f),
-                    withAlpha(getColor(R.color.panel), 0.62f),
-                    withAlpha(getColor(R.color.soft), 0.5f),
+                    withAlpha(getColor(R.color.panel), 0.66f),
+                    withAlpha(getColor(R.color.panel), 0.44f),
+                    withAlpha(getColor(R.color.soft), 0.32f),
                 )
                 orientation = GradientDrawable.Orientation.TL_BR
                 setStroke(dp(1), withAlpha(getColor(R.color.ink), if (isDarkMode()) 0.24f else 0.12f))
@@ -595,8 +774,8 @@ class MainActivity : Activity() {
             address.background = GradientDrawable().apply {
                 cornerRadius = dp(22).toFloat()
                 colors = intArrayOf(
-                    withAlpha(getColor(R.color.panel), 0.7f),
-                    withAlpha(getColor(R.color.panel), 0.5f),
+                    withAlpha(getColor(R.color.panel), 0.58f),
+                    withAlpha(getColor(R.color.panel), 0.36f),
                 )
                 orientation = GradientDrawable.Orientation.LEFT_RIGHT
                 setStroke(dp(1), withAlpha(getColor(R.color.ink), if (isDarkMode()) 0.26f else 0.14f))
@@ -604,8 +783,8 @@ class MainActivity : Activity() {
             bottomBar.background = GradientDrawable().apply {
                 cornerRadius = dp(20).toFloat()
                 colors = intArrayOf(
-                    withAlpha(getColor(R.color.panel), 0.72f),
-                    withAlpha(getColor(R.color.soft), 0.5f),
+                    withAlpha(getColor(R.color.panel), 0.58f),
+                    withAlpha(getColor(R.color.soft), 0.34f),
                 )
                 orientation = GradientDrawable.Orientation.BOTTOM_TOP
                 setStroke(dp(1), withAlpha(getColor(R.color.ink), if (isDarkMode()) 0.22f else 0.1f))
@@ -654,7 +833,7 @@ class MainActivity : Activity() {
                     setColor(
                         withAlpha(
                             getColor(if (active) R.color.soft else R.color.panel),
-                            if (active) 0.92f else 0.58f,
+                            if (active) 0.86f else 0.44f,
                         ),
                     )
                     setStroke(
@@ -1109,7 +1288,9 @@ class MainActivity : Activity() {
 
     private fun saveSession() {
         val array = JSONArray()
-        tabs.filter { !it.incognito }.forEach { array.put(it.url) }
+        tabs.filter { !it.incognito }.forEach { tab ->
+            array.put(JSONObject().put("url", tab.url).put("title", tab.title))
+        }
         val sessionTabs = tabs.filter { !it.incognito }
         val activeIndex = sessionTabs.indexOfFirst { it.id == activeId }
         prefs.edit()
@@ -1120,17 +1301,47 @@ class MainActivity : Activity() {
 
     private fun restoreSession(): Boolean {
         val raw = prefs.getString("session", null) ?: return false
-        val urls = try {
+        val saved = try {
             val array = JSONArray(raw)
-            (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+            (0 until array.length()).mapNotNull { index ->
+                when (val item = array.opt(index)) {
+                    is JSONObject -> item.optString("url").takeIf { it.isNotBlank() }
+                        ?.let { url -> url to item.optString("title") }
+                    is String -> item.takeIf { it.isNotBlank() }?.let { it to "" }
+                    else -> null
+                }
+            }
         } catch (error: Exception) {
             return false
         }
-        if (urls.isEmpty()) return false
-        urls.take(12).forEach { createTab(it, select = false) }
-        val wanted = prefs.getInt("active", -1)
-        selectTab(tabs.getOrNull(wanted) ?: tabs.last())
+        if (saved.isEmpty()) return false
+        val wanted = prefs.getInt("active", -1).coerceAtLeast(0)
+        /* Активная вкладка открывается сразу, остальные — небольшими порциями:
+           так запуск после падения не создаёт десяток процессов разом. */
+        val ordered = saved.take(10).sortedByIndex(wanted)
+        ordered.forEachIndexed { index, pair ->
+            if (index == 0) {
+                createTab(pair.first, select = true)
+            } else {
+                uiHandler.postDelayed(
+                    { if (!isFinishing) createTab(pair.first, select = false) },
+                    index * 260L,
+                )
+            }
+        }
+        if (saved.size <= 1) {
+            selectTab(tabs.getOrNull(0) ?: return false)
+        }
         return true
+    }
+
+    /* Активная вкладка — первой, остальные сохраняют порядок. */
+    private fun <T> List<T>.sortedByIndex(index: Int): List<T> {
+        if (index <= 0 || index >= size) return this
+        val list = toMutableList()
+        val first = list.removeAt(index)
+        list.add(0, first)
+        return list
     }
 
     /* ── Группы вкладок ──────────────────────────────────── */
@@ -1979,35 +2190,6 @@ class MainActivity : Activity() {
         return row
     }
 
-    private fun quickTile(iconRes: Int, label: String, accent: Int, action: () -> Unit): View {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(9))
-            background = surface(15)
-            setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        tile.addView(FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-            background = squareIcon(accent, 38)
-            addView(ImageView(this@MainActivity).apply {
-                setImageResource(iconRes)
-                imageTintList = ColorStateList.valueOf(getColor(accent))
-                layoutParams = FrameLayout.LayoutParams(dp(20), dp(20)).apply { gravity = Gravity.CENTER }
-            })
-        })
-        tile.addView(TextView(this).apply {
-            text = label
-            textSize = 9.5f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, dp(4), 0, 0)
-            maxLines = 1
-        })
-        return tile
-    }
-
     private fun showMainMenu() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
@@ -2067,214 +2249,153 @@ class MainActivity : Activity() {
         })
         root.addView(head)
 
-        fun quickRow(items: List<Triple<Int, String, Int>>) {
+        /* Обновление: в самом верху меню — заметная строка, а не спрятанный пункт. */
+        if (updateAvailable) {
+            val banner = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(11), dp(12), dp(11))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat()
+                    colors = intArrayOf(
+                        withAlpha(getColor(R.color.red), 0.16f),
+                        withAlpha(getColor(R.color.amber), 0.12f),
+                    )
+                    orientation = GradientDrawable.Orientation.LEFT_RIGHT
+                    setStroke(dp(1), withAlpha(getColor(R.color.red), 0.3f))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) }
+            }
+            val texts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            texts.addView(TextView(this@MainActivity).apply {
+                text = "Вышло обновление"
+                textSize = 13.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.ink))
+            })
+            texts.addView(TextView(this@MainActivity).apply {
+                text = latestVersionName.ifBlank { "Metrobrowser" } + " · Metroharta Corporation"
+                textSize = 10.5f
+                setTextColor(getColor(R.color.muted))
+            })
+            banner.addView(texts)
+            banner.addView(TextView(this).apply {
+                text = "Обновиться"
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.panel))
+                setPadding(dp(13), dp(8), dp(13), dp(8))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(11).toFloat()
+                    colors = intArrayOf(getColor(R.color.red), getColor(R.color.amber))
+                    orientation = GradientDrawable.Orientation.LEFT_RIGHT
+                }
+                setOnClickListener {
+                    dialog.dismiss()
+                    showUpdateCenter()
+                }
+            })
+            root.addView(banner)
+        }
+
+        /* Каждый пункт меню — квадрат: иконка сверху, подпись снизу. */
+        fun tileRow(items: List<View>) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, dp(6), 0, 0)
             }
-            items.forEachIndexed { index, item ->
-                val tile = quickTile(item.first, item.second, item.third) { }
+            items.forEachIndexed { index, tile ->
+                tile.layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ).apply { if (index < items.size - 1) marginEnd = dp(6) }
                 row.addView(tile)
-                if (index < items.size - 1) {
-                    (tile.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(6)
-                }
             }
             root.addView(row)
         }
 
-        quickRow(
-            listOf(
-                Triple(R.drawable.ic_plus, "Новая", R.color.ink),
-                Triple(R.drawable.ic_square_tabs, "Вкладки", R.color.ink),
-                Triple(R.drawable.ic_history, "История", R.color.blue),
-                Triple(R.drawable.ic_star, "Закладки", R.color.amber),
-            ),
-        )
-        quickRow(
-            listOf(
-                Triple(R.drawable.ic_download, "Загрузки", R.color.green),
-                Triple(R.drawable.ic_share, "Поделиться", R.color.indigo),
-                Triple(R.drawable.ic_incognito, "Инкогнито", R.color.violet),
-                Triple(R.drawable.ic_settings, "Параметры", R.color.muted),
-            ),
-        )
-        /* Обработчики плиток ставим после создания: они закрывают меню. */
-        val quickRowViews = root.getChildAt(root.childCount - 2) as LinearLayout
-        (quickRowViews.getChildAt(0) as LinearLayout).setOnClickListener { dialog.dismiss(); createTab(null) }
-        (quickRowViews.getChildAt(1) as LinearLayout).setOnClickListener { dialog.dismiss(); showTabs() }
-        (quickRowViews.getChildAt(2) as LinearLayout).setOnClickListener { dialog.dismiss(); showHistory() }
-        (quickRowViews.getChildAt(3) as LinearLayout).setOnClickListener { dialog.dismiss(); showBookmarks() }
-        val quickRowViews2 = root.getChildAt(root.childCount - 1) as LinearLayout
-        (quickRowViews2.getChildAt(0) as LinearLayout).setOnClickListener { dialog.dismiss(); showDownloadCenter() }
-        (quickRowViews2.getChildAt(1) as LinearLayout).setOnClickListener { dialog.dismiss(); sharePage() }
-        (quickRowViews2.getChildAt(2) as LinearLayout).setOnClickListener { dialog.dismiss(); openIncognito() }
-        (quickRowViews2.getChildAt(3) as LinearLayout).setOnClickListener { dialog.dismiss(); showSettings() }
-
-        root.addView(sectionLabel("СТРАНИЦА"))
-        val sizeLabel = TextView(this).apply {
-            text = "$fontScale%"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.ink))
-            layoutParams = LinearLayout.LayoutParams(dp(38), ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        val stepper = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        stepper.addView(TextView(this).apply {
-            text = "−"
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.ink))
-            background = rounded(R.color.soft, 10)
-            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
-            setOnClickListener {
-                fontScale = (fontScale - 10).coerceAtLeast(70)
-                prefs.edit().putInt("font_scale", fontScale).apply()
-                tabs.forEach { it.webView.settings.textZoom = fontScale }
-                sizeLabel.text = "$fontScale%"
+        fun tile(iconRes: Int, label: String, accent: Int, dot: Boolean = false, action: () -> Unit): View {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(11), 0, dp(9))
+                background = surface(16)
+                setOnClickListener { action() }
             }
-        })
-        stepper.addView(sizeLabel)
-        stepper.addView(TextView(this).apply {
-            text = "+"
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.ink))
-            background = rounded(R.color.soft, 10)
-            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
-            setOnClickListener {
-                fontScale = (fontScale + 10).coerceAtMost(180)
-                prefs.edit().putInt("font_scale", fontScale).apply()
-                tabs.forEach { it.webView.settings.textZoom = fontScale }
-                sizeLabel.text = "$fontScale%"
+            val iconWrap = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+                background = squareIcon(accent, 38)
             }
-        })
+            iconWrap.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(getColor(accent))
+                layoutParams = FrameLayout.LayoutParams(dp(20), dp(20)).apply { gravity = Gravity.CENTER }
+            })
+            if (dot) {
+                iconWrap.addView(View(this).apply {
+                    layoutParams = FrameLayout.LayoutParams(dp(8), dp(8)).apply {
+                        gravity = Gravity.TOP or Gravity.END
+                    }
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(getColor(R.color.red))
+                    }
+                })
+            }
+            box.addView(iconWrap)
+            box.addView(TextView(this).apply {
+                text = label
+                textSize = 9.5f
+                maxLines = 1
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.muted))
+                setPadding(0, dp(5), 0, 0)
+            })
+            return box
+        }
 
-        root.addView(
-            menuCard(
-                listOf(
-                    toggleRow(
-                        R.drawable.ic_desktop,
-                        "Версия для ПК",
-                        if (desktopMode) "сайты открываются как на компьютере" else "мобильная версия сайтов",
-                        desktopMode,
-                        R.color.blue,
-                    ) { setDesktopMode(it) },
-                    menuRow(
-                        R.drawable.ic_text,
-                        "Размер текста",
-                        "для всех сайтов",
-                        accent = R.color.ink,
-                        trailing = stepper,
-                    ),
-                    menuRow(
-                        R.drawable.ic_incognito,
-                        "Режим инкогнито",
-                        "история и адреса не сохраняются",
-                        badge = "new",
-                        accent = R.color.violet,
-                    ) {
-                        dialog.dismiss()
-                        openIncognito()
-                    },
-                ),
+        tileRow(
+            listOf(
+                tile(R.drawable.ic_plus, "Новая", R.color.ink) { dialog.dismiss(); createTab(null) },
+                tile(R.drawable.ic_square_tabs, "Вкладки", R.color.ink) { dialog.dismiss(); showTabs() },
+                tile(R.drawable.ic_history, "История", R.color.blue) { dialog.dismiss(); showHistory() },
+                tile(R.drawable.ic_star, "Закладки", R.color.amber) { dialog.dismiss(); showBookmarks() },
             ),
         )
-
-        root.addView(sectionLabel("ИНСТРУМЕНТЫ"))
-        val tools = mutableListOf<View>()
-        tools.add(
-            menuRow(
-                R.drawable.ic_extensions,
-                "Расширения",
-                "скоро: дополнения из магазина",
-                badge = "скоро",
-                accent = R.color.violet,
-            ) {
-                dialog.dismiss()
-                showExtensions()
-            },
-        )
-        tools.add(
-            menuRow(
-                R.drawable.ic_download,
-                "Загрузки",
-                "прогресс и открытие файлов",
-                accent = R.color.green,
-            ) {
-                dialog.dismiss()
-                showDownloadCenter()
-            },
-        )
-        tools.add(
-            menuRow(
-                R.drawable.ic_trash,
-                "Удалить данные",
-                "за час, сутки, неделю или всё время",
-                accent = R.color.red,
-            ) {
-                dialog.dismiss()
-                showClearData()
-            },
-        )
-        tools.add(
-            menuRow(
-                R.drawable.ic_share,
-                "Поделиться",
-                "отправить ссылку на эту страницу",
-                accent = R.color.indigo,
-            ) {
-                dialog.dismiss()
-                sharePage()
-            },
-        )
-        tools.add(
-            menuRow(R.drawable.ic_globe, "Найти на странице", accent = R.color.muted) {
-                dialog.dismiss()
-                showFind()
-            },
-        )
-        tools.add(
-            menuRow(
-                R.drawable.ic_translate,
-                if (activeTab?.translated == true) "Показать оригинал" else "Перевести на русский",
-                "кнопка перевода появляется на иностранных сайтах",
-                accent = R.color.amber,
-            ) {
-                dialog.dismiss()
-                toggleTranslate()
-            },
-        )
-        root.addView(menuCard(tools))
-
-        root.addView(sectionLabel("ПРИЛОЖЕНИЕ"))
-        root.addView(
-            menuCard(
-                listOf(
-                    menuRow(
-                        R.drawable.ic_settings,
-                        "Параметры",
-                        "тема, поиск, стекло, обновления",
-                        accent = R.color.ink,
-                    ) {
-                        dialog.dismiss()
-                        showSettings()
-                    },
-                    menuRow(
-                        R.drawable.ic_more,
-                        "О браузере",
-                        "$appVersion · что нового",
-                        accent = R.color.muted,
-                    ) {
-                        dialog.dismiss()
-                        showAbout()
-                    },
-                ),
+        tileRow(
+            listOf(
+                tile(R.drawable.ic_download, "Загрузки", R.color.green) { dialog.dismiss(); showDownloadCenter() },
+                tile(R.drawable.ic_share, "Поделиться", R.color.indigo) { dialog.dismiss(); sharePage() },
+                tile(R.drawable.ic_incognito, "Инкогнито", R.color.violet) { dialog.dismiss(); openIncognito() },
+                tile(
+                    R.drawable.ic_settings,
+                    "Параметры",
+                    R.color.muted,
+                    dot = updateAvailable,
+                ) { dialog.dismiss(); showSettings() },
             ),
         )
+        val lastRow = mutableListOf<View>()
+        lastRow.add(tile(R.drawable.ic_trash, "Удалить данные", R.color.red) { dialog.dismiss(); showClearData() })
+        lastRow.add(tile(R.drawable.ic_globe, "Найти", R.color.muted) { dialog.dismiss(); showFind() })
+        if (activeTab?.url?.startsWith("http") == true) {
+            lastRow.add(
+                tile(R.drawable.ic_translate, "Перевод", R.color.amber) {
+                    dialog.dismiss()
+                    toggleTranslate()
+                },
+            )
+        }
+        lastRow.add(tile(R.drawable.ic_more, "О браузере", R.color.ink) { dialog.dismiss(); showAbout() })
+        tileRow(lastRow)
 
         root.addView(TextView(this).apply {
             text = "Metrobrowser · MetroSearch · данные остаются на устройстве"
@@ -2342,21 +2463,18 @@ class MainActivity : Activity() {
                         dialog.dismiss()
                         pickEngine()
                     },
-                    menuRow(R.drawable.ic_star, "Закладки", "${bookmarks.size} сохранено", accent = R.color.amber) {
+                    menuRow(R.drawable.ic_home, "Главная страница", homeLabel(), accent = R.color.green) {
                         dialog.dismiss()
-                        showBookmarks()
-                    },
-                    menuRow(R.drawable.ic_home, "Домашняя страница", "встроенная страница", accent = R.color.green) {
-                        dialog.dismiss()
-                        navigate(START_URL)
+                        pickHomePage()
                     },
                     menuRow(
-                        R.drawable.ic_translate,
-                        "Язык и перевод",
-                        "кнопка видна только на иностранных сайтах",
-                        accent = R.color.amber,
+                        R.drawable.ic_text,
+                        "Размер текста",
+                        "$fontScale% для всех сайтов",
+                        accent = R.color.ink,
                     ) {
-                        showTranslateInfo()
+                        dialog.dismiss()
+                        pickFontScale()
                     },
                 ),
             ),
@@ -2384,10 +2502,6 @@ class MainActivity : Activity() {
                     ) {
                         dialog.dismiss()
                         showUpdateCenter()
-                    },
-                    menuRow(R.drawable.ic_more, "О браузере", "$appVersion · что нового", accent = R.color.muted) {
-                        dialog.dismiss()
-                        showAbout()
                     },
                 ),
             ),
@@ -2469,10 +2583,34 @@ class MainActivity : Activity() {
                 setPadding(dp(10), dp(13), dp(10), dp(13))
                 background = ripple()
                 setOnClickListener {
-                    searchEngine = name
-                    prefs.edit().putString("engine", name).apply()
-                    sheet.dismiss()
-                    toast("Поиск: $name")
+                    if (name == searchEngine) {
+                        sheet.dismiss()
+                        return@setOnClickListener
+                    }
+                    if (name == "MetroSearch") {
+                        searchEngine = name
+                        prefs.edit().putString("engine", name).apply()
+                        sheet.dismiss()
+                        toast("Поиск: MetroSearch")
+                        return@setOnClickListener
+                    }
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Другой поисковик")
+                        .setMessage(
+                            "Команда Metroharta Corporation не рекомендует переходить на другие " +
+                                "поисковики, так как там могут быть мошенники. MetroSearch проверен " +
+                                "и не показывает рекламные подмены.",
+                        )
+                        .setNegativeButton("Остаться на MetroSearch") { _, _ ->
+                            sheet.dismiss()
+                        }
+                        .setPositiveButton("Всё равно переключить") { _, _ ->
+                            searchEngine = name
+                            prefs.edit().putString("engine", name).apply()
+                            sheet.dismiss()
+                            toast("Поиск: $name")
+                        }
+                        .show()
                 }
             })
         }
@@ -3034,6 +3172,7 @@ class MainActivity : Activity() {
         val notes: String,
         val source: String,
         val checkedAt: Long,
+        val otherVersions: Map<String, String> = emptyMap(),
     )
 
     /* Проверка идёт в фоне и не блокирует интерфейс. */
@@ -3056,6 +3195,7 @@ class MainActivity : Activity() {
                     lastUpdateError = "нет ответа ни от одного адреса"
                     updateAvailable = false
                 }
+                buildBottomBar()
                 if (showDialog) showUpdateDialog(info)
             }
         }.start()
@@ -3127,7 +3267,15 @@ class MainActivity : Activity() {
             val code = android?.optLong("versionCode", 0L) ?: 0L
             val url = android?.optString("url").orEmpty().ifBlank { APK_URL }
             val notes = root.optString("notes").orEmpty()
-            UpdateInfo(version, code, url, notes, source, System.currentTimeMillis())
+            val other = mutableMapOf<String, String>()
+            for ((key, label) in listOf(
+                "desktop" to "Windows",
+                "linux" to "Linux",
+                "ios" to "iPhone",
+            )) {
+                root.optJSONObject(key)?.optString("version")?.takeIf { it.isNotBlank() }?.let { other[label] = it }
+            }
+            UpdateInfo(version, code, url, notes, source, System.currentTimeMillis(), other)
         } catch (error: Exception) {
             null
         }
@@ -3275,6 +3423,7 @@ class MainActivity : Activity() {
         infoRow("Установлено", "$appVersion (${appVersionCode})")
         infoRow("Последняя версия", info?.version?.ifBlank { "неизвестна" } ?: "нет данных")
         if (info != null) infoRow("Сборка", if (info.versionCode > 0L) info.versionCode.toString() else "по версии")
+        info?.otherVersions?.forEach { (label, version) -> infoRow(label, version) }
         infoRow("Источник", if (info != null) sourceHost(info.source) else "недоступен")
         if (lastUpdateAt > 0L) {
             val minutes = ((System.currentTimeMillis() - lastUpdateAt) / 60000L).coerceAtLeast(0L)
@@ -3697,6 +3846,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        saveSession()
         activeTab?.webView?.onPause()
         saveSession()
         super.onPause()

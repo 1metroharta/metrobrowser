@@ -786,3 +786,138 @@ code {
   .aurora i, .shine::after, .mock__glass, .mock__glass::after, .art-wallpaper__sun,
   .art-wallpaper__glass i, .art-glass__bokeh, .art-glass__blur, .pulse, .caret { animation: none !important; }
 }
+
+
+/* ── 1.5: живой фон героя, Linux и установка на iPhone ─────── */
+
+.hero { position: relative; overflow: clip; isolation: isolate; }
+.hero__grid { position: relative; z-index: 2; }
+
+.hero__media {
+  position: absolute;
+  inset: -8% -6%;
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.hero__shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+  filter: saturate(1.04) contrast(1.02);
+  transform-origin: 62% 48%;
+  will-change: opacity, transform;
+  animation:
+    heroCrossA 26s ease-in-out infinite,
+    heroDrift 34s ease-in-out infinite alternate;
+}
+
+.hero__shot--b {
+  opacity: 0.12;
+  animation:
+    heroCrossB 26s ease-in-out infinite,
+    heroDrift 41s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes heroCrossA {
+  0%, 42% { opacity: 0.58; }
+  52%, 92% { opacity: 0.14; }
+  100% { opacity: 0.58; }
+}
+@keyframes heroCrossB {
+  0%, 42% { opacity: 0.1; }
+  52%, 92% { opacity: 0.5; }
+  100% { opacity: 0.1; }
+}
+@keyframes heroDrift {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.1) translate3d(-1.4%, -1.2%, 0); }
+}
+
+.hero__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--bg) 0%, rgba(246, 244, 238, 0.94) 30%, rgba(246, 244, 238, 0.42) 62%, rgba(246, 244, 238, 0.05) 100%),
+    linear-gradient(180deg, rgba(246, 244, 238, 0.35), rgba(246, 244, 238, 0.75) 78%, var(--bg) 100%);
+}
+
+.iosOnly { display: none; }
+body.is-ios .iosOnly { display: inline-flex; }
+
+.dl { transition: transform 0.34s cubic-bezier(0.16, 1.25, 0.3, 1), box-shadow 0.3s ease, border-color 0.3s ease; }
+.dl:hover { transform: translateY(-4px); box-shadow: 0 26px 60px rgba(17, 19, 24, 0.12); }
+.dl--ios { border-color: rgba(232, 160, 19, 0.4); }
+.dl__badge--linux { color: #1c4fb8; background: rgba(47, 98, 216, 0.12); }
+
+.iosActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+
+.iosHint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: min(420px, calc(100vw - 24px));
+  padding: 11px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.82);
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  box-shadow: 0 22px 50px rgba(17, 19, 24, 0.22);
+  transform: translate(-50%, 130%);
+  transition: transform 0.42s cubic-bezier(0.16, 1.2, 0.3, 1);
+}
+.iosHint[hidden] { display: none; }
+.iosHint.is-in { transform: translate(-50%, 0); }
+.iosHint.is-pointing { animation: hintPulse 1.2s ease-in-out 2; }
+@keyframes hintPulse {
+  0%, 100% { box-shadow: 0 22px 50px rgba(17, 19, 24, 0.22); }
+  50% { box-shadow: 0 22px 60px rgba(216, 50, 31, 0.38), 0 0 0 4px rgba(216, 50, 31, 0.16); }
+}
+.iosHint img { border-radius: 9px; }
+.iosHint span { flex: 1; display: grid; gap: 1px; }
+.iosHint b { font-size: 13px; }
+.iosHint small { font-size: 11.5px; color: var(--muted); }
+.iosHint button {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--muted);
+  background: rgba(17, 19, 24, 0.06);
+  font-size: 12px;
+}
+
+/* Больше жизни: иконки, шаги и карточки. */
+.steps li { transition: transform 0.24s cubic-bezier(0.16, 1.25, 0.3, 1); }
+.steps li:hover { transform: translateX(3px); }
+.showcase__icon { transition: transform 0.3s cubic-bezier(0.16, 1.3, 0.3, 1); }
+.showcase__card:hover .showcase__icon { transform: rotate(-6deg) scale(1.08); }
+.hero__chips li { transition: transform 0.26s cubic-bezier(0.16, 1.3, 0.3, 1), background 0.2s; }
+.hero__chips li:hover { transform: translateY(-2px); background: #fff; }
+.hero__meta { animation: metaIn 0.8s 0.55s ease both; }
+@keyframes metaIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 900px) {
+  .hero__veil {
+    background:
+      linear-gradient(180deg, rgba(246, 244, 238, 0.86), rgba(246, 244, 238, 0.92) 55%, var(--bg) 100%);
+  }
+  .hero__shot { opacity: 0.4; }
+  .hero__shot--b { opacity: 0.08; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__shot, .hero__meta, .iosHint.is-pointing { animation: none !important; }
+  .hero__media { transition: none !important; }
+}

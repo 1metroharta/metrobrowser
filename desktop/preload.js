@@ -18,6 +18,7 @@ function dispatchShortcut(payload) {
 
 contextBridge.exposeInMainWorld('metrobrowser', {
   platform: process.platform,
+  arch: process.arch,
   versions: {
     electron: process.versions.electron,
     chrome: process.versions.chrome,

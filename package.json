@@ -13,7 +13,7 @@
     "icons": "node tools/make-icons.mjs",
     "sync-home": "node tools/sync-home.mjs",
     "dist": "electron-builder --win nsis portable",
-    "dist:linux": "electron-builder --linux AppImage"
+    "dist:linux": "electron-builder --linux AppImage --x64 --arm64"
   },
   "devDependencies": {
     "electron": "^32.2.6",
@@ -61,7 +61,7 @@
       "icon": "build/icon.png",
       "category": "Network",
       "target": ["AppImage"],
-      "artifactName": "Metrobrowser-${version}.${ext}"
+      "artifactName": "Metrobrowser-Linux-${version}-${arch}.${ext}"
     }
   }
 }

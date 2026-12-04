@@ -784,7 +784,10 @@
     if (name === 'bookmarks') renderBookmarks();
     else if (name === 'history') renderHistory();
     else if (name === 'downloads') renderDownloads();
-    else if (name === 'settings') renderSettings();
+    else if (name === 'settings') {
+      renderSettings();
+      bindHomeControls();
+    }
     else if (name === 'fontsize') renderFontSize();
     else if (name === 'clear') renderClearData();
     else if (name === 'extensions') renderExtensions();
@@ -934,12 +937,27 @@
     </label>`;
 
   const renderSettings = () => {
+    const home = String(MB.settings.homeUrl || '').trim();
     el.panelBody.innerHTML = `
       <div class="settingsGroup">
         <h3>Оформление</h3>
         <div class="setRow setRow--col"><span class="setRow__label"><b>Тема</b><small>светлая, тёмная или как в системе</small></span>${themeSeg()}</div>
-        ${switchRow('Жидкое стекло', 'полупрозрачные панели и жидкие рамки', 'glass', MB.settings.glass)}
+        ${switchRow('Жидкое стекло', 'прозрачные панели и жидкие рамки', 'glass', MB.settings.glass)}
         ${switchRow('Анимации', 'плавные переходы и появление панелей', 'animations', MB.settings.animations)}
+      </div>
+      <div class="settingsGroup">
+        <h3>Главная страница</h3>
+        <div class="setRow setRow--col">
+          <span class="setRow__label"><b>Что открывать как главную</b><small>${home ? `своя страница: ${esc(MB.hostOf(home))}` : 'встроенная главная с обоями и виджетами'}</small></span>
+          <div class="homeField">
+            <input type="url" data-home-input placeholder="https://example.com" value="${esc(home)}" spellcheck="false">
+            <button type="button" data-home-save>Сохранить</button>
+          </div>
+          <div class="homeQuick">
+            <button type="button" data-home-current>Взять текущую страницу</button>
+            <button type="button" data-home-builtin>Встроенная</button>
+          </div>
+        </div>
       </div>
       <div class="settingsGroup">
         <h3>Браузер</h3>
@@ -952,7 +970,6 @@
           <span class="setRow__label"><b>Размер текста</b><small>крупнее или мельче для сайтов</small></span>
           <span class="setRow__value">${MB.textScaleLabel()}</span>
         </button>
-        ${switchRow('Полная версия сайта', 'широкая страница, уменьшенная до экрана', 'desktop', Boolean(MB.activeTab()?.desktop))}
         ${switchRow('Панель избранного', 'показывать под адресной строкой', 'bookmarkBar', MB.settings.showBookmarkBar)}
         ${switchRow('Сохранять вкладки', 'открывать их после запуска', 'session', MB.settings.saveSession)}
       </div>
@@ -965,13 +982,41 @@
       </div>
       <div class="settingsGroup">
         <h3>Ещё</h3>
-        <button class="setRow" type="button" data-open-panel="start"><span class="setRow__label"><b>Стартовая страница</b><small>обои, виджеты, жидкое стекло</small></span></button>
-        <button class="setRow" type="button" data-open-panel="privacy"><span class="setRow__label"><b>Конфиденциальность</b><small>InPrivate и очистка</small></span></button>
         <button class="setRow" type="button" data-open-panel="keys"><span class="setRow__label"><b>Горячие клавиши</b><small>всё с клавиатуры</small></span></button>
-        <button class="setRow" type="button" data-open-panel="extensions"><span class="setRow__label"><b>Расширения</b><small>скоро</small></span></button>
         <button class="setRow" type="button" data-update><span class="setRow__label"><b>Центр обновления</b><small>проверить новую версию</small></span></button>
         <button class="setRow" type="button" data-about><span class="setRow__label"><b>О браузере</b><small>версия ${esc(MB.APP_VERSION)}</small></span></button>
       </div>`;
+  };
+
+  /* Своя главная: адрес сохраняется сразу, пустое поле — встроенная. */
+  const setHome = (raw) => {
+    const value = String(raw || '').trim();
+    const url = !value || /^[a-z]+:\/\//i.test(value) ? value : `https://${value}`;
+    MB.settings.homeUrl = url;
+    MB.saveSettings();
+    MB.toast(url ? `Главная: ${MB.hostOf(url)}` : 'Главная: встроенная страница');
+    renderPanel('settings');
+  };
+
+  const bindHomeControls = () => {
+    el.panelBody.querySelector('[data-home-save]')?.addEventListener('click', () => {
+      setHome(el.panelBody.querySelector('[data-home-input]')?.value || '');
+    });
+    el.panelBody.querySelector('[data-home-input]')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        setHome(event.target.value);
+      }
+    });
+    el.panelBody.querySelector('[data-home-builtin]')?.addEventListener('click', () => setHome(''));
+    el.panelBody.querySelector('[data-home-current]')?.addEventListener('click', () => {
+      const url = MB.activeTab()?.url;
+      if (!url) {
+        MB.toast('Сначала откройте страницу');
+        return;
+      }
+      setHome(url);
+    });
   };
 
   const renderFontSize = () => {
@@ -1128,6 +1173,44 @@
 
   let lastUpdate = null;
 
+  const sourceHost = (url) => {
+    try {
+      return new URL(url).host.replace(/^www\./, '');
+    } catch {
+      return url || '';
+    }
+  };
+
+  const versionRows = (result) => {
+    const rows = (result.versions || []).length
+      ? result.versions
+      : [{ label: MB.platformLabel(result.platform), version: result.latest || result.current, current: result.current }];
+    return rows
+      .map(
+        (row) => `<div><span>${esc(row.label)}</span><b>${esc(row.version || '—')}${row.current === result.current ? ' · у вас' : ''}</b></div>`,
+      )
+      .join('');
+  };
+
+  const updateDiagnostics = (result) => {
+    if (!result.ok) {
+      return `<details class="updateDiag"><summary>Что проверено</summary><pre>${esc(
+        (result.errors || []).join('\n') || 'ни один адрес не ответил',
+      )}</pre></details>`;
+    }
+    if (!result.errors || !result.errors.length) return '';
+    return `<details class="updateDiag"><summary>Резервные адреса</summary><pre>${esc(result.errors.join('\n'))}</pre></details>`;
+  };
+
+  const downloadLabel = (result) => {
+    if (result.platform === 'linux') {
+      return `Скачать AppImage (${result.info?.arch === 'arm64' ? 'arm64' : 'x86_64'})`;
+    }
+    if (result.platform === 'windows') return `Скачать установщик ${esc(result.latest)}`;
+    if (result.platform === 'android') return `Скачать APK ${esc(result.latest)}`;
+    return 'Открыть страницу загрузок';
+  };
+
   ui.openUpdateCenter = async () => {
     if (!el.updateDialog) return;
     if (!el.updateDialog.open) el.updateDialog.showModal();
@@ -1136,64 +1219,90 @@
     try {
       result = await MB.checkUpdate();
     } catch {
-      result = { ok: false, current: MB.APP_VERSION, latest: '', hasUpdate: false };
+      result = { ok: false, current: MB.APP_VERSION, latest: '', hasUpdate: false, versions: [], errors: [] };
     }
     lastUpdate = result;
-    const platformName =
-      result.platform === 'desktop' ? 'версия для ПК' : result.platform === 'web' ? 'веб-версия' : 'Metrobrowser';
+    const platformName = MB.platformLabel(result.platform);
+    const arch = result.info?.arch === 'arm64' ? ' · arm64' : '';
 
     if (!result.ok) {
       el.updateBody.innerHTML = `
         <div class="updateHero updateHero--warn">
           <b>Не удалось связаться с сервером версий</b>
-          <span>${esc(platformName)} · установлено ${esc(result.current)}</span>
+          <span>${esc(platformName)}${arch} · установлено ${esc(result.current)}</span>
         </div>
-        <p class="sheet__text">Проверка идёт через три адреса подряд (GitHub, GitHub Pages и jsDelivr). Ни один не ответил — значит, интернет сейчас недоступен или провайдер блокирует GitHub.</p>
+        <p class="sheet__text">Проверка идёт по очереди через несколько адресов (GitHub, GitHub Pages, jsDelivr). Ни один не ответил — проверьте интернет или повторите через минуту.</p>
         <div class="updateActions">
           <button class="primary" type="button" data-update-retry>Проверить снова</button>
           <button class="secondary" type="button" data-update-page>Открыть страницу загрузок</button>
-        </div>`;
-    } else if (!result.hasUpdate) {
-      el.updateBody.innerHTML = `
-        <div class="updateHero updateHero--ok">
-          <b>У вас самая новая версия</b>
-          <span>${esc(platformName)} · ${esc(result.current)}</span>
         </div>
-        <div class="sheet__versions">
-          <div><span>Установлено</span><b>${esc(result.current)}</b></div>
-          <div><span>Последняя версия</span><b>${esc(result.latest)}</b></div>
-        </div>
-        <p class="sheet__text">Обновление не нужно. Проверка выполнена только что.</p>
-        <div class="updateActions"><button class="secondary" type="button" data-update-retry>Проверить снова</button></div>`;
-    } else {
+        ${updateDiagnostics(result)}`;
+      hideMenuUpdate();
+      return;
+    }
+
+    if (result.hasUpdate) {
       el.updateBody.innerHTML = `
         <div class="updateHero">
           <b>Доступно обновление ${esc(result.latest)}</b>
-          <span>${esc(platformName)} · установлено ${esc(result.current)}</span>
+          <span>${esc(platformName)}${arch} · установлено ${esc(result.current)}</span>
         </div>
-        <div class="sheet__versions">
-          <div><span>Установлено</span><b>${esc(result.current)}</b></div>
-          <div><span>Доступно</span><b>${esc(result.latest)}</b></div>
-        </div>
+        <div class="sheet__versions">${versionRows(result)}</div>
         ${result.notes ? `<div class="updateNotes">${esc(result.notes)}</div>` : ''}
         <p class="sheet__text">Обновление ставится поверх текущей версии — удалять приложение не нужно.</p>
         <div class="updateActions">
-          <button class="primary" type="button" data-update-install>Скачать ${esc(result.latest)}</button>
+          <button class="primary" type="button" data-update-install>${downloadLabel(result)}</button>
           <button class="secondary" type="button" data-update-page>Все версии</button>
           ${result.portable ? `<button class="secondary" type="button" data-update-portable>Портативная версия</button>` : ''}
-        </div>`;
+        </div>
+        <p class="updateMeta">Источник: ${esc(sourceHost(result.source))} · проверено ${new Date(result.checkedAt || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</p>
+        ${updateDiagnostics(result)}`;
+      showMenuUpdate(result);
+    } else {
+      el.updateBody.innerHTML = `
+        <div class="updateHero updateHero--ok">
+          <b>У вас самая новая версия</b>
+          <span>${esc(platformName)}${arch} · ${esc(result.current)}</span>
+        </div>
+        <div class="sheet__versions">${versionRows(result)}</div>
+        <p class="sheet__text">Проверка выполнена только что. Обновление не нужно.</p>
+        <div class="updateActions">
+          <button class="secondary" type="button" data-update-retry>Проверить снова</button>
+          <button class="secondary" type="button" data-update-page>Все версии</button>
+        </div>
+        <p class="updateMeta">Источник: ${esc(sourceHost(result.source))}</p>
+        ${updateDiagnostics(result)}`;
+      hideMenuUpdate();
     }
 
-    el.updateBody.dataset.latestHint = result.ok ? result.latest : '';
-    el.updateBody.dataset.page = result.ok ? result.page : MB.UPDATE_PAGE;
-    if (result.ok && result.hasUpdate && el.menuDot) el.menuDot.hidden = false;
-    if (result.ok && !result.hasUpdate && el.menuDot) el.menuDot.hidden = true;
-    if (el.dockVersion) el.dockVersion.textContent = result.ok ? result.current : MB.APP_VERSION;
+    el.updateBody.dataset.page = result.page || MB.UPDATE_PAGE;
+    if (el.menuDot) el.menuDot.hidden = !result.hasUpdate;
+    if (el.dockVersion) el.dockVersion.textContent = result.current || MB.APP_VERSION;
+  };
+
+  const showMenuUpdate = (result) => {
+    const box = document.getElementById('menuUpdate');
+    const label = document.getElementById('menuUpdateVersion');
+    if (!box || !result?.hasUpdate) return;
+    if (label) label.textContent = result.latest || '';
+    box.hidden = false;
+  };
+
+  const hideMenuUpdate = () => {
+    const box = document.getElementById('menuUpdate');
+    if (box) box.hidden = true;
   };
 
   ui.checkUpdateQuietly = async () => {
-    const result = await MB.checkUpdate();
-    if (result.ok && result.hasUpdate && el.menuDot) el.menuDot.hidden = false;
+    try {
+      const result = await MB.checkUpdate();
+      if (result.ok && result.hasUpdate) {
+        if (el.menuDot) el.menuDot.hidden = false;
+        showMenuUpdate(result);
+      }
+    } catch {
+      /* тихая проверка не мешает работе */
+    }
   };
 
   /* ── Избранное под адресной строкой ────────────────────── */
@@ -1265,6 +1374,21 @@
 
   const menuAction = (action) => {
     if (!action) return;
+    if (action === 'tabs') {
+      ui.closeMenu();
+      ui.openTabs();
+      return;
+    }
+    if (action === 'about') {
+      ui.closeMenu();
+      el.aboutDialog?.showModal();
+      return;
+    }
+    if (action === 'newtab') {
+      ui.closeMenu();
+      MB.createTab('', { activate: true });
+      return;
+    }
     if (action === 'bookmarks' || action === 'history' || action === 'downloads' || action === 'settings' || action === 'fontsize') {
       ui.closeMenu();
       ui.openPanel(action);
@@ -1304,6 +1428,39 @@
       ui.closeMenu();
       MB.share();
     }
+  };
+
+  /* ── Смена поисковой системы ───────────────────────────── */
+
+  let pendingEngine = null;
+
+  const applyEngine = (key) => {
+    MB.settings.engine = key;
+    MB.saveSettings();
+    const select = el.panelBody?.querySelector('[data-engine]');
+    if (select) select.value = key;
+    MB.toast(`Поиск: ${MB.engine().name}`);
+  };
+
+  const askEngine = (key) => {
+    if (!MB.ENGINES[key] || key === MB.settings.engine) return;
+    if (key === 'metrosearch') {
+      applyEngine(key);
+      return;
+    }
+    pendingEngine = key;
+    const dialog = document.getElementById('engineDialog');
+    const name = dialog?.querySelector('[data-engine-name]');
+    if (name) name.textContent = MB.ENGINES[key].name;
+    if (dialog && !dialog.open) dialog.showModal();
+    else applyEngine(key);
+  };
+
+  const cancelEngine = () => {
+    pendingEngine = null;
+    const select = el.panelBody?.querySelector('[data-engine]');
+    if (select) select.value = MB.settings.engine;
+    document.getElementById('engineDialog')?.close();
   };
 
   /* ── События ───────────────────────────────────────────── */
@@ -1354,6 +1511,25 @@
       ui.toggleMenu();
     });
 
+    document.getElementById('menuUpdateBtn')?.addEventListener('click', () => {
+      ui.closeMenu();
+      ui.openUpdateCenter();
+    });
+
+    const engineDialog = document.getElementById('engineDialog');
+    engineDialog?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-engine-keep]') || event.target === engineDialog) {
+        cancelEngine();
+        return;
+      }
+      if (event.target.closest('[data-engine-switch]')) {
+        const key = pendingEngine;
+        pendingEngine = null;
+        engineDialog.close();
+        if (key) applyEngine(key);
+      }
+    });
+
     el.menuSheet?.addEventListener('click', (event) => {
       if (event.target.closest('[data-close-menu]')) {
         ui.closeMenu();
@@ -1397,20 +1573,12 @@
         el.aboutDialog?.showModal();
         return;
       }
-      const engineSelect = event.target.closest('[data-engine]');
-      if (engineSelect && engineSelect.tagName === 'SELECT') {
-        MB.settings.engine = engineSelect.value;
-        MB.saveSettings();
-        MB.toast(`Поиск: ${MB.engine().name}`);
-      }
     });
 
     el.panelDialog?.addEventListener('change', (event) => {
       const select = event.target.closest('[data-engine]');
       if (select) {
-        MB.settings.engine = select.value;
-        MB.saveSettings();
-        MB.toast(`Поиск: ${MB.engine().name}`);
+        askEngine(select.value);
         return;
       }
       const toggle = event.target.closest('[data-toggle]');

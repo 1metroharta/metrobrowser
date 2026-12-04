@@ -7,6 +7,7 @@ const platform = (() => {
   if (/Android/i.test(ua)) return 'android';
   if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
   if (/Windows/i.test(ua)) return 'windows';
+  if (/Linux|X11|CrOS/i.test(ua) && !/Android/i.test(ua)) return 'linux';
   if (/Macintosh/i.test(ua)) return 'macos';
   return 'other';
 })();
@@ -15,6 +16,7 @@ const OS_NAMES = {
   windows: 'Windows',
   android: 'Android',
   ios: 'iPhone',
+  linux: 'Linux',
   macos: 'macOS',
   other: 'вашей системы',
 };
@@ -31,6 +33,87 @@ if (jump) jump.setAttribute('href', '#download');
 
 document.querySelectorAll('[data-year]').forEach((node) => {
   node.textContent = String(new Date().getFullYear());
+});
+
+/* ── Linux: выбор файла по архитектуре ───────────────────── */
+
+const LINUX = {
+  x64: 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage',
+  arm64: 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-arm64.AppImage',
+};
+
+const linuxArch = (() => {
+  const ua = navigator.userAgent || '';
+  if (/arm64|aarch64|armv8/i.test(ua)) return 'arm64';
+  const platform = navigator.userAgentData?.platform || navigator.platform || '';
+  if (/arm/i.test(platform) && !/x86|amd64/i.test(ua)) return 'arm64';
+  return 'x64';
+})();
+
+const linuxButton = document.querySelector('[data-linux-download]');
+if (linuxButton) {
+  const target = LINUX[linuxArch];
+  const other = LINUX[linuxArch === 'arm64' ? 'x64' : 'arm64'];
+  linuxButton.setAttribute('href', target);
+  linuxButton.textContent = `Скачать AppImage (${linuxArch === 'arm64' ? 'arm64' : 'x86_64'})`;
+  const otherButton = document.querySelector('[data-linux-other]');
+  if (otherButton) {
+    otherButton.setAttribute('href', other);
+    otherButton.textContent = linuxArch === 'arm64' ? 'Версия x86_64' : 'Версия arm64';
+  }
+}
+
+const linuxCard = document.querySelector('.dl[data-platform="linux"]');
+if (linuxCard && platform === 'linux') {
+  const size = linuxCard.querySelector('.dl__size');
+  if (size) size.textContent = `AppImage · ${linuxArch === 'arm64' ? 'arm64' : 'x86_64'} определён автоматически · версия 1.5 · без установки`;
+}
+
+/* ── iPhone: установка как приложения ────────────────────── */
+
+const isIOS = platform === 'ios';
+const isStandalone =
+  navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+if (isIOS) document.body.classList.add('is-ios');
+
+const hint = document.getElementById('iosHint');
+const HINT_KEY = 'mb:ios-hint-hidden';
+
+const showHint = () => {
+  if (!hint || !isIOS || isStandalone) return;
+  try {
+    if (localStorage.getItem(HINT_KEY) === '1') return;
+  } catch (error) {
+    /* приватный режим */
+  }
+  hint.hidden = false;
+  requestAnimationFrame(() => hint.classList.add('is-in'));
+};
+
+setTimeout(showHint, 2600);
+
+document.querySelector('[data-ios-hint-close]')?.addEventListener('click', () => {
+  hint?.classList.remove('is-in');
+  try {
+    localStorage.setItem(HINT_KEY, '1');
+  } catch (error) {
+    /* приватный режим */
+  }
+  setTimeout(() => {
+    if (hint) hint.hidden = true;
+  }, 240);
+});
+
+document.querySelectorAll('[data-ios-install], [data-ios-share]').forEach((button) => {
+  button.addEventListener('click', (event) => {
+    if (!isIOS) return;
+    event.preventDefault();
+    hint?.classList.remove('is-in');
+    if (hint) hint.hidden = false;
+    requestAnimationFrame(() => hint?.classList.add('is-in', 'is-pointing'));
+    document.getElementById('ios-free')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    setTimeout(() => hint?.classList.remove('is-pointing'), 4200);
+  });
 });
 
 /* ── Полоса прокрутки ────────────────────────────────────── */
@@ -222,6 +305,22 @@ if (!reduce) {
     card.addEventListener('pointerleave', () => {
       card.style.transform = '';
     });
+  });
+}
+
+/* ── Живой фон героя ─────────────────────────────────────── */
+
+const hero = document.querySelector('.hero');
+const heroMedia = document.querySelector('.hero__media');
+if (hero && heroMedia && !reduce && window.matchMedia('(pointer: fine)').matches) {
+  hero.addEventListener('pointermove', (event) => {
+    const box = hero.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width - 0.5;
+    const y = (event.clientY - box.top) / box.height - 0.5;
+    heroMedia.style.transform = `translate3d(${x * -14}px, ${y * -10}px, 0) scale(1.03)`;
+  });
+  hero.addEventListener('pointerleave', () => {
+    heroMedia.style.transform = '';
   });
 }
 

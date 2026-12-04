@@ -190,6 +190,7 @@
       saveSession: true,
       translate: false,
       animations: true,
+      homeUrl: '',
     },
     MB.store.get('settings', {}),
   );
@@ -886,18 +887,64 @@
     }
   };
 
-  /* win32/linux/darwin — сборка для ПК, остальное — веб-оболочка. */
-  MB.updatePlatform = () => {
-    const platform = window.metrobrowser?.platform;
-    return platform === 'win32' || platform === 'linux' || platform === 'darwin' ? 'desktop' : 'web';
+  /* Платформа и архитектура: от них зависит файл обновления. */
+  MB.detectPlatform = () => {
+    const bridge = window.metrobrowser;
+    const system = bridge?.platform || '';
+    const ua = navigator.userAgent || '';
+    let kind = 'web';
+    if (system === 'win32') kind = 'windows';
+    else if (system === 'linux') kind = 'linux';
+    else if (system === 'darwin') kind = 'macos';
+    else if (/Android/i.test(ua)) kind = 'android';
+    else if (/iPhone|iPad|iPod/i.test(ua)) kind = 'ios';
+
+    let arch = bridge?.arch || '';
+    if (!arch) {
+      if (/arm64|aarch64|armv8/i.test(ua)) arch = 'arm64';
+      else arch = 'x64';
+    }
+    return { kind, arch, desktop: kind === 'windows' || kind === 'linux' || kind === 'macos' };
+  };
+
+  MB.updatePlatform = () => (MB.detectPlatform().desktop ? 'desktop' : 'web');
+
+  const PLATFORM_LABELS = {
+    windows: 'Windows',
+    linux: 'Linux',
+    macos: 'macOS',
+    android: 'Android',
+    ios: 'iPhone',
+    web: 'Веб-версия',
+  };
+
+  MB.platformLabel = (kind) => PLATFORM_LABELS[kind] || 'Metrobrowser';
+
+  const channelFor = (manifest, kind) => {
+    if (!manifest) return {};
+    if (kind === 'windows') return manifest.windows || manifest.desktop || {};
+    return manifest[kind] || {};
+  };
+
+  const downloadFor = (manifest, info) => {
+    const channel = channelFor(manifest, info.kind);
+    if (info.kind === 'linux' && info.arch === 'arm64' && channel.arm64) return String(channel.arm64);
+    if (channel.url) return String(channel.url);
+    if (info.kind === 'windows') return MB.UPDATE_SETUP;
+    if (info.kind === 'android') return MB.UPDATE_APK;
+    return '';
   };
 
   MB.readUpdateManifest = async () => {
     const errors = [];
+    const stamp = Math.floor(Date.now() / 60000);
     for (const url of MB.UPDATE_SOURCES) {
+      const target = url + (url.includes('?') ? '&' : '?') + `t=${stamp}`;
       try {
-        const data = await fetchWithTimeout(url, 8000);
-        if (data && data.version) return { manifest: data, source: url, errors };
+        const data = await fetchWithTimeout(target, 7000);
+        if (data && (data.version || data.android || data.desktop || data.linux)) {
+          return { manifest: data, source: url, errors };
+        }
         errors.push(`${url}: пустой ответ`);
       } catch (error) {
         errors.push(`${url}: ${error && error.message ? error.message : error}`);
@@ -907,30 +954,65 @@
   };
 
   MB.checkUpdate = async () => {
+    const info = MB.detectPlatform();
     const current = await MB.currentVersion();
-    const platform = MB.updatePlatform();
     const { manifest, source, errors } = await MB.readUpdateManifest();
     if (!manifest) {
-      return { ok: false, current, latest: current, hasUpdate: false, platform, errors };
+      return {
+        ok: false,
+        current,
+        latest: current,
+        hasUpdate: false,
+        platform: info.kind,
+        info,
+        versions: [],
+        errors,
+        page: MB.UPDATE_PAGE,
+        checkedAt: new Date(),
+      };
     }
-    const channel = (platform !== 'web' && manifest[platform]) || {};
+
+    const channel = channelFor(manifest, info.kind);
+    const hasChannelVersion = Boolean(channel.version);
     const latest = String(channel.version || manifest.version || current);
     const notes = String(channel.notes || manifest.notes || '');
-    const download = String(
-      channel.url || (platform === 'desktop' ? MB.UPDATE_SETUP : platform === 'web' ? '' : MB.UPDATE_APK),
-    );
+    const download = downloadFor(manifest, info);
+    const portable = info.kind === 'windows' ? String(channel.portable || '') : '';
     const page = String(channel.page || manifest.page || MB.UPDATE_PAGE);
+
+    /* Все платформы из одного манифеста — чтобы центр обновления был полным. */
+    const versions = ['windows', 'linux', 'macos', 'android', 'ios']
+      .map((kind) => {
+        const item = channelFor(manifest, kind);
+        if (!item.version) return null;
+        return {
+          kind,
+          label: PLATFORM_LABELS[kind],
+          version: String(item.version),
+          current: kind === info.kind ? current : '',
+        };
+      })
+      .filter(Boolean)
+      .concat(
+        info.kind === 'web' && manifest.version
+          ? [{ kind: 'web', label: PLATFORM_LABELS.web, version: String(manifest.version), current }]
+          : [],
+      );
+
     return {
       ok: true,
       current,
       latest,
-      hasUpdate: compareVersions(latest, current) > 0,
-      platform,
+      hasUpdate: hasChannelVersion && compareVersions(latest, current) > 0,
+      platform: info.kind,
+      info,
       notes,
       download,
-      portable: String(channel.portable || ''),
+      portable,
       page,
+      versions,
       source,
+      errors,
       checkedAt: new Date(),
     };
   };
@@ -942,12 +1024,11 @@
   };
 
   MB.openUpdate = async (result) => {
-    const platform = MB.updatePlatform();
     const bridge = window.metrobrowser;
     const info = result || (await MB.checkUpdate());
-    const target = info.download || (platform === 'desktop' ? MB.UPDATE_SETUP : MB.UPDATE_APK);
-    const isInstaller = /\.(exe|msi)$/i.test(target);
-    const canInstall = platform === 'desktop' && bridge?.platform === 'win32';
+    const target = info.download || '';
+    const isInstaller = /\.(exe|msi)(\?.*)?$/i.test(target);
+    const canInstall = info.platform === 'windows' && bridge?.platform === 'win32';
 
     if (canInstall && isInstaller && bridge?.installUpdate) {
       MB.toast('Скачивается обновление…');
@@ -961,9 +1042,19 @@
         /* ниже откроем страницу загрузки */
       }
       MB.toast('Не удалось скачать установщик — открываю страницу');
-    } else if (platform === 'web') {
-      MB.toast('Открывается страница загрузки');
     }
+
+    /* Linux, macOS, Android и iOS: сразу файл, если он известен, иначе страница. */
+    if (target && /^https?:/i.test(target)) {
+      MB.toast(
+        info.platform === 'linux'
+          ? `Скачивается AppImage (${info.info?.arch === 'arm64' ? 'arm64' : 'x86_64'})…`
+          : 'Открывается загрузка…',
+      );
+      openExternal(target);
+      return;
+    }
+    if (info.platform === 'web') MB.toast('Открывается страница загрузки');
     openExternal(info.page || MB.UPDATE_PAGE);
   };
 
@@ -1076,7 +1167,12 @@
 
   MB.isHomeTab = (tab) => Boolean(tab) && !tab.url;
 
-  MB.openHome = () => {
+  MB.openHome = (options) => {
+    const custom = String(MB.settings.homeUrl || '').trim();
+    if (custom && !(options && options.builtin)) {
+      MB.navigate(custom);
+      return;
+    }
     const tab = MB.activeTab();
     if (!tab) {
       MB.createTab('', { activate: true });
@@ -1278,30 +1374,67 @@
 
   /* ── Сессия ────────────────────────────────────────────── */
 
+  let sessionTimer = 0;
+
   MB.saveSession = () => {
     if (!MB.settings.saveSession) {
       MB.store.del('session');
       return;
     }
+    clearTimeout(sessionTimer);
+    sessionTimer = setTimeout(() => {
+      const list = Array.from(MB.tabs.values()).filter((tab) => !tab.private);
+      MB.store.set('session', {
+        tabs: list.map((tab) => ({ url: tab.url || '', title: tab.title || '' })).slice(0, 12),
+        active: list.findIndex((tab) => tab.id === activeId),
+        savedAt: Date.now(),
+      });
+    }, 220);
+  };
+
+  MB.saveSessionNow = () => {
+    clearTimeout(sessionTimer);
+    const list = Array.from(MB.tabs.values()).filter((tab) => !tab.private);
     MB.store.set('session', {
-      urls: Array.from(MB.tabs.values())
-        .filter((tab) => !tab.private)
-        .map((tab) => tab.url)
-        .filter(Boolean),
-      active: MB.activeTab()?.url || '',
+      tabs: list.map((tab) => ({ url: tab.url || '', title: tab.title || '' })).slice(0, 12),
+      active: list.findIndex((tab) => tab.id === activeId),
+      savedAt: Date.now(),
     });
   };
 
   MB.restoreSession = () => {
     const session = MB.store.get('session', null);
-    if (MB.settings.saveSession && session && Array.isArray(session.urls) && session.urls.length) {
-      session.urls.slice(0, 12).forEach((url) => MB.createTab(url, { activate: false }));
-      const tab = Array.from(MB.tabs.values()).find((item) => item.url === session.active) || Array.from(MB.tabs.values())[0];
-      if (tab) MB.selectTab(tab.id);
-      return true;
-    }
-    return false;
+    if (!MB.settings.saveSession || !session) return false;
+    const saved = Array.isArray(session.tabs)
+      ? session.tabs
+      : Array.isArray(session.urls)
+        ? session.urls.map((url) => ({ url, title: '' }))
+        : [];
+    const tabsToOpen = saved.filter((item) => item && (item.url || item.title)).slice(0, 10);
+    if (!tabsToOpen.length) return false;
+
+    /* Активная вкладка открывается сразу, остальные — по очереди: меньше
+       одновременных загрузок, меньше шансов на падение при старте. */
+    const activeIndex = Math.max(0, Math.min(Number(session.active) || 0, tabsToOpen.length - 1));
+    const ordered = tabsToOpen.slice();
+    if (activeIndex > 0) ordered.unshift(ordered.splice(activeIndex, 1)[0]);
+    ordered.forEach((item, index) => {
+      if (index === 0) {
+        MB.createTab(item.url || '', { activate: true });
+      } else {
+        setTimeout(() => {
+          if (!MB.tabs.size) return;
+          MB.createTab(item.url || '', { activate: false });
+        }, index * 240);
+      }
+    });
+    return true;
   };
+
+  window.addEventListener('pagehide', () => MB.saveSessionNow?.());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') MB.saveSessionNow?.();
+  });
 
   /* ── Масштаб ───────────────────────────────────────────── */
 
