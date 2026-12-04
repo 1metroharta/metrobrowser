@@ -1130,37 +1130,60 @@
     if (!el.updateDialog) return;
     if (!el.updateDialog.open) el.updateDialog.showModal();
     el.updateBody.innerHTML = '<p class="sheet__text">Проверяем новую версию…</p>';
-    const result = await MB.checkUpdate();
+    let result;
+    try {
+      result = await MB.checkUpdate();
+    } catch {
+      result = { ok: false, current: MB.APP_VERSION, latest: '', hasUpdate: false };
+    }
+    const platformName =
+      result.platform === 'desktop' ? 'версия для ПК' : result.platform === 'web' ? 'веб-версия' : 'Metrobrowser';
 
     if (!result.ok) {
       el.updateBody.innerHTML = `
-        <p class="sheet__text">Не удалось проверить обновления — нет связи с сервером версий. Установленная версия: <b>${esc(result.current)}</b>.</p>
+        <div class="updateHero updateHero--warn">
+          <b>Не удалось связаться с сервером версий</b>
+          <span>${esc(platformName)} · установлено ${esc(result.current)}</span>
+        </div>
+        <p class="sheet__text">Проверка идёт через три адреса подряд (GitHub, GitHub Pages и jsDelivr). Ни один не ответил — значит, интернет сейчас недоступен или провайдер блокирует GitHub.</p>
         <div class="updateActions">
           <button class="primary" type="button" data-update-retry>Проверить снова</button>
           <button class="secondary" type="button" data-update-page>Открыть страницу загрузок</button>
         </div>`;
     } else if (!result.hasUpdate) {
       el.updateBody.innerHTML = `
-        <div class="sheet__versions">
-          <div>Установлено: <b>${esc(result.current)}</b></div>
-          <div>Последняя версия: <b>${esc(result.latest)}</b></div>
+        <div class="updateHero updateHero--ok">
+          <b>У вас самая новая версия</b>
+          <span>${esc(platformName)} · ${esc(result.current)}</span>
         </div>
-        <p class="sheet__text">У вас самая новая версия. Обновление не нужно.</p>
+        <div class="sheet__versions">
+          <div><span>Установлено</span><b>${esc(result.current)}</b></div>
+          <div><span>Последняя версия</span><b>${esc(result.latest)}</b></div>
+        </div>
+        <p class="sheet__text">Обновление не нужно. Проверка выполнена только что.</p>
         <div class="updateActions"><button class="secondary" type="button" data-update-retry>Проверить снова</button></div>`;
     } else {
       el.updateBody.innerHTML = `
-        <div class="sheet__versions">
-          <div>Установлено: <b>${esc(result.current)}</b></div>
-          <div>Доступно: <b>${esc(result.latest)}</b></div>
+        <div class="updateHero">
+          <b>Доступно обновление ${esc(result.latest)}</b>
+          <span>${esc(platformName)} · установлено ${esc(result.current)}</span>
         </div>
+        <div class="sheet__versions">
+          <div><span>Установлено</span><b>${esc(result.current)}</b></div>
+          <div><span>Доступно</span><b>${esc(result.latest)}</b></div>
+        </div>
+        ${result.notes ? `<div class="updateNotes">${esc(result.notes)}</div>` : ''}
         <p class="sheet__text">Обновление ставится поверх текущей версии — удалять приложение не нужно.</p>
         <div class="updateActions">
-          <button class="primary" type="button" data-update-install>Обновиться до ${esc(result.latest)}</button>
+          <button class="primary" type="button" data-update-install>Скачать ${esc(result.latest)}</button>
           <button class="secondary" type="button" data-update-page>Все версии</button>
         </div>`;
     }
 
+    el.updateBody.dataset.latestHint = result.ok ? result.latest : '';
     if (result.ok && result.hasUpdate && el.menuDot) el.menuDot.hidden = false;
+    if (result.ok && !result.hasUpdate && el.menuDot) el.menuDot.hidden = true;
+    if (el.dockVersion) el.dockVersion.textContent = result.ok ? result.current : MB.APP_VERSION;
   };
 
   ui.checkUpdateQuietly = async () => {
@@ -1293,6 +1316,8 @@
       MB.toast('Все вкладки закрыты');
     });
     el.dockTabs?.addEventListener('click', ui.openTabs);
+    document.getElementById('toolbarTabs')?.addEventListener('click', ui.openTabs);
+    document.getElementById('toolbarMenu')?.addEventListener('click', () => ui.toggleMenu());
     el.tabChip?.addEventListener('click', ui.openTabs);
 
     el.back?.addEventListener('click', () => MB.activeTab()?.view?.goBack());

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "version": "1.5.0",
+  "published": "2026-12-04",
+  "notes": "Новый дизайн, исправленный центр обновления, рабочее жидкое стекло и квадратные иконки в меню.",
+  "android": {
+    "version": "1.5.0",
+    "versionCode": 8,
+    "minSdk": 26,
+    "url": "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk",
+    "page": "https://github.com/1metroharta/metrobrowser/releases/tag/android-latest"
+  },
+  "desktop": {
+    "version": "1.4.0",
+    "url": "https://github.com/1metroharta/metrobrowser/releases",
+    "page": "https://github.com/1metroharta/metrobrowser/releases"
+  },
+  "ios": {
+    "version": "1.3.0",
+    "page": "https://github.com/1metroharta/metrobrowser/releases"
+  }
+}

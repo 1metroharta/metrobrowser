@@ -60,11 +60,21 @@
   MB.IS_APP = typeof window.metrobrowser === 'object' && window.metrobrowser !== null;
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = '1.3.1';
+  MB.APP_VERSION = '1.5.0';
   MB.UPDATE_REPO = '1metroharta/metrobrowser';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
-  MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-v1.0.0/Metrobrowser-Setup-1.2.0.exe';
+  MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases';
   MB.UPDATE_PAGE = 'https://github.com/1metroharta/metrobrowser/releases';
+
+  /* Один манифест версий на все платформы. Читаем по очереди из нескольких
+     адресов: если GitHub или его CDN недоступны (бывает у провайдеров),
+     проверка всё равно проходит через следующий адрес. */
+  MB.UPDATE_SOURCES = [
+    'https://raw.githubusercontent.com/1metroharta/metrobrowser/main/docs/version.json',
+    'https://1metroharta.github.io/metrobrowser/version.json',
+    'https://cdn.jsdelivr.net/gh/1metroharta/metrobrowser@main/docs/version.json',
+    'https://raw.githubusercontent.com/1metroharta/metrobrowser/main/package.json',
+  ];
 
   /* ── Мелочи ────────────────────────────────────────────── */
 
@@ -863,41 +873,97 @@
     return 0;
   };
 
-  MB.checkUpdate = async () => {
-    const current = await MB.currentVersion();
-    const url = `https://raw.githubusercontent.com/${MB.UPDATE_REPO}/main/package.json`;
+  const fetchWithTimeout = async (url, ms) => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => controller?.abort(), ms);
     try {
-      const response = await fetch(url, { cache: 'no-store' });
+      const response = await fetch(url, {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined,
+        headers: { accept: 'application/json' },
+      });
       if (!response.ok) throw new Error(`http ${response.status}`);
-      const pkg = await response.json();
-      const latest = String(pkg.version || current);
-      return { ok: true, current, latest, hasUpdate: compareVersions(latest, current) > 0 };
-    } catch {
-      return { ok: false, current, latest: current, hasUpdate: false };
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
     }
   };
 
-  MB.openUpdate = async () => {
-    const platform = window.metrobrowser?.platform || 'web';
+  /* win32/linux/darwin — сборка для ПК, остальное — веб-оболочка. */
+  MB.updatePlatform = () => {
+    const platform = window.metrobrowser?.platform;
+    return platform === 'win32' || platform === 'linux' || platform === 'darwin' ? 'desktop' : 'web';
+  };
+
+  MB.readUpdateManifest = async () => {
+    const errors = [];
+    for (const url of MB.UPDATE_SOURCES) {
+      try {
+        const data = await fetchWithTimeout(url, 8000);
+        if (data && data.version) return { manifest: data, source: url, errors };
+        errors.push(`${url}: пустой ответ`);
+      } catch (error) {
+        errors.push(`${url}: ${error && error.message ? error.message : error}`);
+      }
+    }
+    return { manifest: null, source: null, errors };
+  };
+
+  MB.checkUpdate = async () => {
+    const current = await MB.currentVersion();
+    const platform = MB.updatePlatform();
+    const { manifest, source, errors } = await MB.readUpdateManifest();
+    if (!manifest) {
+      return { ok: false, current, latest: current, hasUpdate: false, platform, errors };
+    }
+    const channel = (platform !== 'web' && manifest[platform]) || {};
+    const latest = String(channel.version || manifest.version || current);
+    const notes = String(manifest.notes || '');
+    const download = String(channel.url || '');
+    const page = String(channel.page || manifest.page || MB.UPDATE_PAGE);
+    return {
+      ok: true,
+      current,
+      latest,
+      hasUpdate: compareVersions(latest, current) > 0,
+      platform,
+      notes,
+      download,
+      page,
+      source,
+      checkedAt: new Date(),
+    };
+  };
+
+  const openExternal = (url) => {
     const bridge = window.metrobrowser;
-    if (platform === 'win32' && bridge?.installUpdate) {
+    if (bridge?.openExternal) bridge.openExternal(url);
+    else window.open(url, '_blank', 'noopener');
+  };
+
+  MB.openUpdate = async (result) => {
+    const platform = MB.updatePlatform();
+    const bridge = window.metrobrowser;
+    const info = result || (await MB.checkUpdate());
+    const target = info.download || (platform === 'desktop' ? MB.UPDATE_SETUP : MB.UPDATE_APK);
+    const isInstaller = /\.(exe|msi|dmg|appimage)$/i.test(target);
+
+    if (platform === 'desktop' && isInstaller && bridge?.installUpdate) {
       MB.toast('Скачивается обновление…');
       try {
-        const result = await bridge.installUpdate(MB.UPDATE_SETUP);
-        if (result && result.ok) {
+        const done = await bridge.installUpdate(target);
+        if (done && done.ok) {
           MB.toast('Установщик запущен — браузер закроется');
           return;
         }
       } catch {
-        /* если не вышло — открываем страницу загрузки */
+        /* ниже откроем страницу загрузки */
       }
       MB.toast('Не удалось скачать установщик — открываю страницу');
-    } else {
+    } else if (platform === 'web') {
       MB.toast('Открывается страница загрузки');
     }
-    const url = platform === 'win32' ? MB.UPDATE_SETUP : MB.UPDATE_PAGE;
-    if (bridge?.openExternal) bridge.openExternal(url);
-    else window.open(url, '_blank', 'noopener');
+    openExternal(info.page || MB.UPDATE_PAGE);
   };
 
   /* ── Читаемая страница во вкладке (браузерная версия) ──── */

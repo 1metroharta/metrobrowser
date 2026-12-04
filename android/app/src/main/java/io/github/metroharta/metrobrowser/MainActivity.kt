@@ -567,12 +567,15 @@ class MainActivity : Activity() {
         GradientDrawable().apply {
             cornerRadius = dp(radius).toFloat()
             if (glassMode) {
+                /* Настоящее стекло: панели полупрозрачные, сквозь них видно
+                   страницу, а тонкая кромка ловит «блик». */
                 colors = intArrayOf(
-                    withAlpha(getColor(R.color.panel), 0.92f),
-                    withAlpha(getColor(R.color.soft), 0.78f),
+                    withAlpha(getColor(R.color.panel), 0.86f),
+                    withAlpha(getColor(R.color.panel), 0.62f),
+                    withAlpha(getColor(R.color.soft), 0.5f),
                 )
                 orientation = GradientDrawable.Orientation.TL_BR
-                setStroke(dp(1), withAlpha(getColor(R.color.muted), 0.45f))
+                setStroke(dp(1), withAlpha(getColor(R.color.ink), if (isDarkMode()) 0.24f else 0.12f))
             } else {
                 setColor(getColor(R.color.panel))
                 setStroke(dp(1), getColor(R.color.line))
@@ -592,14 +595,22 @@ class MainActivity : Activity() {
             address.background = GradientDrawable().apply {
                 cornerRadius = dp(22).toFloat()
                 colors = intArrayOf(
-                    withAlpha(getColor(R.color.panel), 0.88f),
-                    withAlpha(getColor(R.color.soft), 0.62f),
+                    withAlpha(getColor(R.color.panel), 0.7f),
+                    withAlpha(getColor(R.color.panel), 0.5f),
                 )
                 orientation = GradientDrawable.Orientation.LEFT_RIGHT
-                setStroke(dp(1), withAlpha(getColor(R.color.muted), 0.38f))
+                setStroke(dp(1), withAlpha(getColor(R.color.ink), if (isDarkMode()) 0.26f else 0.14f))
             }
-            bottomBar.background = surface(20)
-            bottomBar.elevation = dp(2).toFloat()
+            bottomBar.background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                colors = intArrayOf(
+                    withAlpha(getColor(R.color.panel), 0.72f),
+                    withAlpha(getColor(R.color.soft), 0.5f),
+                )
+                orientation = GradientDrawable.Orientation.BOTTOM_TOP
+                setStroke(dp(1), withAlpha(getColor(R.color.ink), if (isDarkMode()) 0.22f else 0.1f))
+            }
+            bottomBar.elevation = dp(6).toFloat()
         } else {
             address.setBackgroundResource(R.drawable.bg_address)
             bottomBar.setBackgroundResource(R.drawable.bg_dock)
@@ -639,8 +650,21 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) }
             background = GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
-                setColor(getColor(if (active) R.color.soft else R.color.panel))
-                setStroke(dp(if (active) 2 else 1), getColor(if (active) accent else R.color.line))
+                if (glassMode) {
+                    setColor(
+                        withAlpha(
+                            getColor(if (active) R.color.soft else R.color.panel),
+                            if (active) 0.92f else 0.58f,
+                        ),
+                    )
+                    setStroke(
+                        dp(if (active) 2 else 1),
+                        if (active) getColor(accent) else withAlpha(getColor(R.color.ink), 0.18f),
+                    )
+                } else {
+                    setColor(getColor(if (active) R.color.soft else R.color.panel))
+                    setStroke(dp(if (active) 2 else 1), getColor(if (active) accent else R.color.line))
+                }
             }
             setOnClickListener { selectTab(tab) }
             setOnLongClickListener {
@@ -1808,13 +1832,19 @@ class MainActivity : Activity() {
         return head
     }
 
+    /* Квадратная иконка: во всём меню значки стоят в одинаковых квадратах. */
+    private fun squareIcon(accent: Int, size: Int = 34): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(9).toFloat()
+            setColor(withAlpha(getColor(accent), if (isDarkMode()) 0.18f else 0.12f))
+            setStroke(dp(1), withAlpha(getColor(accent), if (isDarkMode()) 0.32f else 0.24f))
+            setSize(dp(size), dp(size))
+        }
+
     private fun iconBox(iconRes: Int, accent: Int): View =
         FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(11) }
-            background = GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
-                setColor(withAlpha(getColor(accent), 0.13f))
-            }
+            background = squareIcon(accent, 36)
             addView(ImageView(this@MainActivity).apply {
                 setImageResource(iconRes)
                 imageTintList = ColorStateList.valueOf(getColor(accent))
@@ -1958,10 +1988,14 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        tile.addView(ImageView(this).apply {
-            setImageResource(iconRes)
-            imageTintList = ColorStateList.valueOf(getColor(accent))
-            layoutParams = LinearLayout.LayoutParams(dp(21), dp(21))
+        tile.addView(FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+            background = squareIcon(accent, 38)
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(getColor(accent))
+                layoutParams = FrameLayout.LayoutParams(dp(20), dp(20)).apply { gravity = Gravity.CENTER }
+            })
         })
         tile.addView(TextView(this).apply {
             text = label
@@ -2986,31 +3020,142 @@ class MainActivity : Activity() {
     /* ── Центр обновления ────────────────────────────────── */
 
     private var updateAvailable = false
+    private var updateBusy = false
+    private var latestApkUrl = APK_URL
+    private var latestVersionName = ""
+    private var lastUpdateSource = ""
+    private var lastUpdateAt = 0L
+    private var lastUpdateError = ""
 
+    private data class UpdateInfo(
+        val version: String,
+        val versionCode: Long,
+        val apkUrl: String,
+        val notes: String,
+        val source: String,
+        val checkedAt: Long,
+    )
+
+    /* Проверка идёт в фоне и не блокирует интерфейс. */
     private fun checkForUpdates(showDialog: Boolean) {
+        if (updateBusy) return
+        updateBusy = true
         Thread {
-            val latest = fetchLatestVersion()
+            val info = fetchUpdateInfo()
             runOnUiThread {
+                updateBusy = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                val hasUpdate = latest != null && compareVersions(latest, appVersion) > 0
-                updateAvailable = hasUpdate
-                if (showDialog) showUpdateDialog(latest, hasUpdate)
+                lastUpdateAt = System.currentTimeMillis()
+                if (info != null) {
+                    lastUpdateSource = info.source
+                    lastUpdateError = ""
+                    latestApkUrl = info.apkUrl
+                    latestVersionName = info.version
+                    updateAvailable = isNewerVersion(info)
+                } else {
+                    lastUpdateError = "нет ответа ни от одного адреса"
+                    updateAvailable = false
+                }
+                if (showDialog) showUpdateDialog(info)
             }
         }.start()
     }
 
-    private fun fetchLatestVersion(): String? {
+    /* Манифест версий лежит в трёх местах: GitHub, GitHub Pages и jsDelivr.
+       Достаточно ответа любого из них — поэтому проверка работает и там,
+       где GitHub напрямую недоступен. */
+    private fun fetchUpdateInfo(): UpdateInfo? {
+        val stamp = System.currentTimeMillis() / 60000L
+        val sources = listOf(
+            "$VERSION_URL?t=$stamp",
+            "https://1metroharta.github.io/metrobrowser/version.json?t=$stamp",
+            "https://cdn.jsdelivr.net/gh/1metroharta/metrobrowser@main/docs/version.json?t=$stamp",
+            "$LEGACY_VERSION_URL?t=$stamp",
+            "https://cdn.jsdelivr.net/gh/1metroharta/metrobrowser@main/package.json?t=$stamp",
+        )
+        for (source in sources) {
+            val body = httpGet(source) ?: continue
+            val parsed = parseUpdate(body, source)
+            if (parsed != null) return parsed
+        }
+        /* Последний шанс: API релизов отдаёт прямую ссылку на APK. */
+        val releaseApk = fetchReleaseApkUrl()
+        if (releaseApk != null) {
+            return UpdateInfo(
+                version = "",
+                versionCode = 0L,
+                apkUrl = releaseApk,
+                notes = "",
+                source = "https://api.github.com (релиз android-latest)",
+                checkedAt = System.currentTimeMillis(),
+            )
+        }
+        return null
+    }
+
+    private fun httpGet(url: String): String? {
+        var connection: HttpURLConnection? = null
         return try {
-            val connection = URL(VERSION_URL).openConnection() as HttpURLConnection
-            connection.connectTimeout = 8000
-            connection.readTimeout = 8000
-            connection.setRequestProperty("Accept", "application/json")
-            val text = connection.inputStream.bufferedReader().use { it.readText() }
-            connection.disconnect()
-            JSONObject(text).optString("version").takeIf { it.isNotBlank() }
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 7000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "Metrobrowser/$appVersion (Android)")
+                setRequestProperty("Cache-Control", "no-cache")
+            }
+            if (connection.responseCode !in 200..299) return null
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } catch (error: Exception) {
+            null
+        } finally {
+            try {
+                connection?.disconnect()
+            } catch (error: Exception) {
+                /* соединение уже закрыто */
+            }
+        }
+    }
+
+    private fun parseUpdate(body: String, source: String): UpdateInfo? {
+        return try {
+            val root = JSONObject(body)
+            val android = root.optJSONObject("android")
+            val version = android?.optString("version").orEmpty()
+                .ifBlank { root.optString("version") }
+            if (version.isBlank()) return null
+            val code = android?.optLong("versionCode", 0L) ?: 0L
+            val url = android?.optString("url").orEmpty().ifBlank { APK_URL }
+            val notes = root.optString("notes").orEmpty()
+            UpdateInfo(version, code, url, notes, source, System.currentTimeMillis())
         } catch (error: Exception) {
             null
         }
+    }
+
+    private fun fetchReleaseApkUrl(): String? {
+        val body = httpGet("https://api.github.com/repos/1metroharta/metrobrowser/releases/tags/android-latest")
+            ?: return null
+        return try {
+            val assets = JSONObject(body).optJSONArray("assets") ?: return null
+            for (index in 0 until assets.length()) {
+                val asset = assets.optJSONObject(index) ?: continue
+                val name = asset.optString("name")
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    asset.optString("browser_download_url").takeIf { it.startsWith("http") }?.let { return it }
+                }
+            }
+            null
+        } catch (error: Exception) {
+            null
+        }
+    }
+
+    /* versionCode надёжнее строки: сравнение не ломается на «1.10» и «1.9». */
+    private fun isNewerVersion(info: UpdateInfo): Boolean {
+        if (info.versionCode > 0L) return info.versionCode > appVersionCode
+        if (info.version.isBlank()) return false
+        return compareVersions(info.version, appVersion) > 0
     }
 
     private fun compareVersions(a: String, b: String): Int {
@@ -3024,80 +3169,137 @@ class MainActivity : Activity() {
     }
 
     private fun showUpdateCenter() {
-        showUpdateDialog(null, false)
+        showUpdateDialog(null)
         checkForUpdates(true)
     }
 
-    private fun showUpdateDialog(latest: String?, hasUpdate: Boolean) {
+    private fun sourceHost(source: String): String = try {
+        Uri.parse(source).host?.removePrefix("www.") ?: source
+    } catch (error: Exception) {
+        source
+    }
+
+    private fun showUpdateDialog(info: UpdateInfo?) {
+        val hasUpdate = info != null && isNewerVersion(info)
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(16))
             background = surface(22)
         }
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        root.addView(sheetHeader("Центр обновления", "Metrobrowser $appVersion") { dialog.dismiss() })
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                colors = intArrayOf(
+                    withAlpha(getColor(R.color.blue), if (hasUpdate) 0.18f else 0.1f),
+                    withAlpha(getColor(R.color.violet), if (hasUpdate) 0.12f else 0.06f),
+                )
+                orientation = GradientDrawable.Orientation.TL_BR
+                setStroke(dp(1), withAlpha(getColor(R.color.blue), 0.24f))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
         }
-        head.addView(TextView(this).apply {
-            text = "Центр обновления"
-            textSize = 17f
+        hero.addView(TextView(this@MainActivity).apply {
+            text = when {
+                hasUpdate -> "Доступна версия ${info?.version}"
+                info != null -> "У вас самая новая версия"
+                else -> "Не удалось проверить обновления"
+            }
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(getColor(R.color.ink))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        head.addView(TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            gravity = Gravity.CENTER
+        hero.addView(TextView(this@MainActivity).apply {
+            text = when {
+                hasUpdate -> "Скачается APK ${info?.version} и установится поверх текущей версии."
+                info != null -> "Проверено только что · обновление не требуется."
+                else -> "Нет ответа от сервера версий. Проверьте интернет и повторите."
+            }
+            textSize = 11.5f
             setTextColor(getColor(R.color.muted))
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
-            background = rounded(R.color.soft, 10)
-            setOnClickListener { dialog.dismiss() }
+            setPadding(0, dp(4), 0, 0)
         })
-        root.addView(head)
+        root.addView(hero)
 
-        val info = LinearLayout(this).apply {
+        if (!info?.notes.isNullOrBlank()) {
+            root.addView(TextView(this).apply {
+                text = info?.notes
+                textSize = 11.5f
+                setTextColor(getColor(R.color.ink))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(R.color.soft, 12)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) }
+            })
+        }
+
+        val infoCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = rounded(R.color.soft, 12)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
         }
         fun infoRow(label: String, value: String) {
-            info.addView(TextView(this).apply {
-                text = "$label: $value"
-                textSize = 12.5f
-                setTextColor(getColor(R.color.ink))
-                setPadding(0, dp(2), 0, dp(2))
-            })
-        }
-        infoRow("Установлено", appVersion)
-        infoRow("Последняя доступная", latest ?: "нет данных")
-        root.addView(info)
-
-        root.addView(TextView(this).apply {
-            text = when {
-                latest == null -> "Не удалось проверить обновления. Проверьте интернет и попробуйте снова."
-                hasUpdate -> "Доступна новая версия. Нажмите «Обновиться» — APK скачается и установится поверх текущей версии, удалять приложение не нужно."
-                else -> "У вас самая новая версия. Обновление не требуется."
+            val row = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(3), 0, dp(3))
             }
-            textSize = 12f
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, dp(10), 0, dp(10))
-        })
+            row.addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 12f
+                setTextColor(getColor(R.color.muted))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(TextView(this@MainActivity).apply {
+                text = value
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.ink))
+            })
+            infoCard.addView(row)
+        }
+        infoRow("Установлено", "$appVersion (${appVersionCode})")
+        infoRow("Последняя версия", info?.version?.ifBlank { "неизвестна" } ?: "нет данных")
+        if (info != null) infoRow("Сборка", if (info.versionCode > 0L) info.versionCode.toString() else "по версии")
+        infoRow("Источник", if (info != null) sourceHost(info.source) else "недоступен")
+        if (lastUpdateAt > 0L) {
+            val minutes = ((System.currentTimeMillis() - lastUpdateAt) / 60000L).coerceAtLeast(0L)
+            infoRow("Проверено", if (minutes < 1) "только что" else "$minutes мин назад")
+        }
+        root.addView(infoCard)
 
         if (hasUpdate) {
             root.addView(TextView(this).apply {
-                text = "Обновиться до $latest"
-                textSize = 13.5f
+                text = "Обновиться до ${info?.version}"
+                textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 setTextColor(getColor(R.color.panel))
-                setPadding(0, dp(13), 0, dp(13))
+                setPadding(0, dp(14), 0, dp(14))
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(13).toFloat()
-                    setColor(getColor(R.color.red))
+                    cornerRadius = dp(14).toFloat()
+                    colors = intArrayOf(getColor(R.color.red), getColor(R.color.amber))
+                    orientation = GradientDrawable.Orientation.LEFT_RIGHT
                 }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(12) }
                 setOnClickListener {
+                    latestApkUrl = info?.apkUrl?.ifBlank { APK_URL } ?: APK_URL
+                    latestVersionName = info?.version.orEmpty()
                     dialog.dismiss()
                     startApkUpdate()
                 }
@@ -3107,10 +3309,15 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Проверить снова"
             textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(getColor(R.color.ink))
             setPadding(0, dp(12), 0, dp(12))
             background = rounded(R.color.soft, 13)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
             setOnClickListener {
                 dialog.dismiss()
                 checkForUpdates(true)
@@ -3153,14 +3360,21 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (latestApkUrl.isBlank()) {
+            toast("Ссылка на обновление не найдена — откройте страницу загрузки")
+            openExternally(Uri.parse(RELEASES_URL))
+            return
+        }
         try {
             /* Старый файл мог остаться от прошлой попытки: DownloadManager
                дописывал бы в него, и установщик снова запускал старый APK. */
             File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "metrobrowser-update.apk").delete()
-            val request = DownloadManager.Request(Uri.parse(APK_URL)).apply {
-                setTitle("Metrobrowser $appVersion")
+            val request = DownloadManager.Request(Uri.parse(latestApkUrl)).apply {
+                setTitle(if (latestVersionName.isBlank()) "Metrobrowser" else "Metrobrowser $latestVersionName")
                 setMimeType("application/vnd.android.package-archive")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setAllowedOverMetered(true)
+                addRequestHeader("User-Agent", "Metrobrowser/$appVersion (Android)")
                 setDestinationInExternalFilesDir(
                     this@MainActivity,
                     Environment.DIRECTORY_DOWNLOADS,
@@ -3171,7 +3385,8 @@ class MainActivity : Activity() {
             downloadId = manager.enqueue(request)
             toast("Скачивается обновление…")
         } catch (error: Exception) {
-            toast("Не удалось начать загрузку обновления")
+            toast("Не удалось начать загрузку — открываю страницу загрузки")
+            openExternally(Uri.parse(RELEASES_URL))
         }
     }
 
@@ -3544,10 +3759,32 @@ class MainActivity : Activity() {
        а необработанная ошибка сохраняется, чтобы её можно было разобрать. */
     private fun safeShow(dialog: Dialog) {
         if (isFinishing || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed)) return
+        applyGlassWindow(dialog.window)
         try {
             dialog.show()
         } catch (error: Exception) {
             toast("Не удалось открыть окно")
+        }
+    }
+
+    /* «Жидкое стекло» для окон: системное размытие фона (Android 12+)
+       и мягкое затемнение вместо плотной шторки. */
+    private fun applyGlassWindow(window: android.view.Window?) {
+        if (!glassMode || window == null) return
+        try {
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window.setDimAmount(0.34f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = getSystemService(android.view.WindowManager::class.java)
+                if (manager != null && manager.isCrossWindowBlurEnabled) {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    val params = window.attributes
+                    params.blurBehindRadius = dp(28)
+                    window.attributes = params
+                }
+            }
+        } catch (error: Exception) {
+            /* размытие не поддерживается — панели остаются полупрозрачными */
         }
     }
 
@@ -3584,13 +3821,14 @@ class MainActivity : Activity() {
         private const val HOME_URL = "file:///android_asset/home.html"
         private const val START_URL = HOME_URL
         private const val SEARCH_URL = "https://1metroharta.github.io/metrosearch/"
-        private const val VERSION_URL = "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/package.json"
+        private const val VERSION_URL = "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/docs/version.json"
+        private const val LEGACY_VERSION_URL = "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/package.json"
         /* Релиз android-latest всегда перезаписывается свежей сборкой (см. android.yml). */
         private const val APK_URL = "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk"
         private const val RELEASES_URL = "https://github.com/1metroharta/metrobrowser/releases"
         private const val DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/124.0.0.0 Safari/537.36 Metrobrowser/1.4"
+                "Chrome/124.0.0.0 Safari/537.36 Metrobrowser/1.5"
         private const val REQ_FILE = 41
     }
 }
