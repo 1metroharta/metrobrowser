@@ -1,0 +1,55 @@
+name: Пароль админки
+
+# Меняет только хеш служебного пароля и сбрасывает кэш сайта.
+# Сборки Android, iOS, Windows и Linux не запускаются — обновляется только
+# GitHub Pages. Хеш считается так:
+#   echo -n 'mbAdmin#v1:НОВЫЙ_ПАРОЛЬ' | sha256sum
+on:
+  workflow_dispatch:
+    inputs:
+      hash:
+        description: 'SHA-256 от строки "mbAdmin#v1:" + пароль (64 hex-символа)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  set-hash:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверка хеша
+        run: |
+          set -euo pipefail
+          echo "${{ inputs.hash }}" | grep -Eq '^[0-9a-f]{64}$'
+
+      - name: Обновить пароль и версии кэша
+        run: |
+          set -euo pipefail
+          HASH="${{ inputs.hash }}"
+          STAMP=$(date +%s)
+          sed -i -E "s/const ADMIN_HASH = '[0-9a-f]{64}';/const ADMIN_HASH = '${HASH}';/" docs/app.js
+          grep -q "const ADMIN_HASH = '${HASH}';" docs/app.js
+          sed -i -E "s#\./app\.js\?v=[0-9]+#./app.js?v=${STAMP}#" docs/index.html docs/sw.js
+          sed -i -E "s/const CACHE = 'metrobrowser-site-[^']*';/const CACHE = 'metrobrowser-site-${STAMP}';/" docs/sw.js
+          grep -n "app.js?v=" docs/index.html docs/sw.js
+
+      - name: Коммит и публикация сайта
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "metrobrowser-bot"
+          git config user.email "actions@github.com"
+          git add docs/app.js docs/index.html docs/sw.js
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+            exit 0
+          fi
+          git commit -m "Служебный пароль обновлён (только сайт)"
+          git push
+          gh workflow run pages.yml --ref main
