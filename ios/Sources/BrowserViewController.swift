@@ -489,7 +489,7 @@ final class BrowserViewController: UIViewController {
 
     private func showUpdateCenter() {
         let rawVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.3"
-        let current = rawVersion == "1.5.3" ? "B1.5.2.1" : rawVersion
+        let current = rawVersion == "1.5.3" ? "B1.5.3" : rawVersion
         guard let url = URL(string: "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/docs/version.json?t=\(Int(Date().timeIntervalSince1970 / 60))") else { return }
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             var latest: String?
@@ -642,8 +642,13 @@ final class BrowserViewController: UIViewController {
             },
             CornerMenu.Item(title: "Поделиться", glyph: "↗") { [weak self] in self?.sharePage() },
             CornerMenu.Item(title: "О браузере", glyph: "i") { [weak self] in self?.showAbout() },
+            CornerMenu.Item(title: "На экран Домой", glyph: "↓") { [weak self] in
+                let alert = UIAlertController(title: "Установить на экран Домой", message: "Откройте этот сайт в Safari → «Поделиться» → «На экран „Домой“». Иконка и полноэкранный режим будут как у приложения.", preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel))
+                self?.present(alert, animated: true)
+            },
         ]
-        present(CornerMenu(items: items, version: "B1.5.2.1"), animated: true)
+        present(CornerMenu(items: items, version: "B1.5.3"), animated: true)
     }
 
     @objc private func tabsTapped() {

@@ -5,7 +5,7 @@
   "notes": "Бета 1.5.3: веб-версия как Android, вход в аккаунт Firebase, менеджер паролей с импортом/автозаполнением, Metro AI, расширения, прозрачное стекло по умолчанию выключено.",
   "android": {
     "version": "B1.5.3",
-    "versionCode": 13,
+    "versionCode": 14,
     "minSdk": 26,
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/android-latest"

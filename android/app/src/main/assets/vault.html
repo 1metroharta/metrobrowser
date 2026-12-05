@@ -299,8 +299,9 @@ window.MB = {
       '<label><input type="checkbox" id="genDigits"' + (gen.digits ? ' checked' : '') + '> 0–9</label>' +
       '<label><input type="checkbox" id="genSymbols"' + (gen.symbols ? ' checked' : '') + '> !@#</label></div>' +
       '<button id="genUse" style="width:100%">Подставить в запись</button></details>' +
-      '<div class="foot"><button id="export">Экспорт</button><button id="importBtn">Импорт</button><span>AES-256-GCM</span></div>' +
-      '<input type="file" id="file" accept="application/json,.json" hidden>';
+      '<div class="foot"><button id="export">Экспорт</button><button id="importBtn">Импорт</button><button id="importBrowserBtn">Импорт из браузера</button><span>AES-256-GCM</span></div>' +
+      '<input type="file" id="file" accept="application/json,.json" hidden>' +
+      '<input type="file" id="browserFile" accept=".csv,.json,.txt,text/csv,application/json,text/plain" hidden>';
 
     const search = document.getElementById('search');
     search.addEventListener('input', () => {
@@ -415,6 +416,18 @@ window.MB = {
 
     const file = document.getElementById('file');
     document.getElementById('importBtn').addEventListener('click', () => file.click());
+    const browserFile = document.getElementById('browserFile');
+    document.getElementById('importBrowserBtn').addEventListener('click', () => browserFile.click());
+    browserFile.addEventListener('change', async () => {
+      const chosen = browserFile.files && browserFile.files[0];
+      if (!chosen) return;
+      const text = await chosen.text();
+      try {
+        const added = await vault.importBrowser(text);
+        toast(added ? 'Импортировано: ' + added : 'Новых записей нет');
+        render();
+      } catch (error) { toast('Не удалось импортировать'); }
+    });
     file.addEventListener('change', async () => {
       const chosen = file.files && file.files[0];
       if (!chosen) return;
