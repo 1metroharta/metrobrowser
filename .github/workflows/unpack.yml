@@ -3,16 +3,13 @@ name: Распаковка архива
 # Достаточно загрузить в корень репозитория архив:
 #   metrobrowser.zip      — полные исходники (сайт + приложения);
 #   metrobrowser-site.zip — только папка docs (обновляет сайт на Pages).
-# Workflow распакует архив, закоммитит изменения и запустит только те сборки,
-# которых эти изменения коснулись. Так сайт можно обновить без пересборки
-# Android, iOS, Windows и Linux.
+# Или части: metrobrowser-part00, metrobrowser-part01, ... (по 24 МБ).
+# Workflow объединит части, распакует архив, закоммитит изменения и запустит
+# только те сборки, которых эти изменения коснулись.
+
 on:
   push:
     branches: [main]
-    paths:
-      - 'metrobrowser.zip'
-      - 'metrobrowser-site.zip'
-      - '.github/workflows/unpack.yml'
   workflow_dispatch:
 
 permissions:
@@ -25,25 +22,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Распаковка
+      - name: Объединение и распаковка
         run: |
           set -euo pipefail
-          ZIP=metrobrowser.zip
-          if [ ! -f "$ZIP" ]; then ZIP=metrobrowser-site.zip; fi
-          if [ ! -f "$ZIP" ]; then
+          # Если есть части, объединяем их
+          if ls metrobrowser-part* 1>/dev/null 2>&1; then
+            echo "Объединяю части архива..."
+            cat metrobrowser-part* > metrobrowser-full.zip
+            ZIP=metrobrowser-full.zip
+          elif [ -f metrobrowser.zip ]; then
+            ZIP=metrobrowser.zip
+          elif [ -f metrobrowser-site.zip ]; then
+            ZIP=metrobrowser-site.zip
+          else
             echo "Архива нет — распаковывать нечего"
             exit 0
           fi
+
           echo "Распаковываю $ZIP"
-          # В архиве может лежать служебный .git (указатель на рабочее дерево),
-          # а также .ref, .logs, artifacts. unzip не может перезаписать папку .git
-          # и падает с кодом 50, поэтому настоящий .git на время убираем.
           rm -rf "$RUNNER_TEMP/repo-git"
           mv .git "$RUNNER_TEMP/repo-git"
           unzip -o "$ZIP" -d . -x '.github/*' || true
           rm -rf .git .ref .logs artifacts
           mv "$RUNNER_TEMP/repo-git" .git
-          rm -f metrobrowser.zip metrobrowser-site.zip metrobrowser.apk
+          rm -f metrobrowser.zip metrobrowser-site.zip metrobrowser-full.zip metrobrowser.apk metrobrowser-part*
           ls -1
 
       - name: Коммит исходников и выбор сборок
