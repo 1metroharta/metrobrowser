@@ -1,11 +1,18 @@
 name: Распаковка архива
 
-# Достаточно загрузить в корень репозитория файл metrobrowser.zip:
-# workflow распакует его, закоммитит исходники и запустит все сборки.
+# Достаточно загрузить в корень репозитория архив:
+#   metrobrowser.zip      — полные исходники (сайт + приложения);
+#   metrobrowser-site.zip — только папка docs (обновляет сайт на Pages).
+# Workflow распакует архив, закоммитит изменения и запустит только те сборки,
+# которых эти изменения коснулись. Так сайт можно обновить без пересборки
+# Android, iOS, Windows и Linux.
 on:
   push:
     branches: [main]
-    paths: ['metrobrowser.zip', '.github/workflows/unpack.yml']
+    paths:
+      - 'metrobrowser.zip'
+      - 'metrobrowser-site.zip'
+      - '.github/workflows/unpack.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,32 +28,66 @@ jobs:
       - name: Распаковка
         run: |
           set -euo pipefail
+          ZIP=metrobrowser.zip
+          if [ ! -f "$ZIP" ]; then ZIP=metrobrowser-site.zip; fi
+          if [ ! -f "$ZIP" ]; then
+            echo "Архива нет — распаковывать нечего"
+            exit 0
+          fi
+          echo "Распаковываю $ZIP"
           # В архиве может лежать служебный .git (указатель на рабочее дерево),
           # а также .ref, .logs, artifacts. unzip не может перезаписать папку .git
           # и падает с кодом 50, поэтому настоящий .git на время убираем.
           rm -rf "$RUNNER_TEMP/repo-git"
           mv .git "$RUNNER_TEMP/repo-git"
-          unzip -o metrobrowser.zip -d . -x '.github/*' || true
+          unzip -o "$ZIP" -d . -x '.github/*' || true
           rm -rf .git .ref .logs artifacts
           mv "$RUNNER_TEMP/repo-git" .git
-          rm -f metrobrowser.zip metrobrowser.apk metrobrowser-site.zip
+          rm -f metrobrowser.zip metrobrowser-site.zip metrobrowser.apk
           ls -1
 
-      - name: Коммит исходников
+      - name: Коммит исходников и выбор сборок
+        id: commit
         run: |
           set -euo pipefail
           git config user.name "metrobrowser-bot"
           git config user.email "actions@github.com"
           git add -A
-          git commit -m "Исходники Metrobrowser из архива [skip ci]" || echo "нет изменений"
-          git push
+          git diff --cached --name-only > "$RUNNER_TEMP/changed.txt"
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+          else
+            git commit -m "Исходники Metrobrowser из архива [skip ci]"
+            git push
+          fi
 
-      - name: Запуск сборок
+          site=false
+          desktop=false
+          android=false
+          ios=false
+          while IFS= read -r f; do
+            case "$f" in
+              docs/*|.github/workflows/pages.yml) site=true ;;
+              app/*|desktop/*|build/*|package.json|package-lock.json|.github/workflows/windows.yml|.github/workflows/linux.yml) desktop=true ;;
+              android/*|.github/workflows/android.yml) android=true ;;
+              ios/*|.github/workflows/ios.yml) ios=true ;;
+            esac
+          done < "$RUNNER_TEMP/changed.txt"
+
+          echo "Сайт: $site · приложения: $desktop · Android: $android · iOS: $ios"
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+          echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+
+      - name: Запуск нужных сборок
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow run pages.yml --ref main || true
-          gh workflow run windows.yml --ref main || true
-          gh workflow run linux.yml --ref main || true
-          gh workflow run android.yml --ref main || true
-          gh workflow run ios.yml --ref main || true
+          set -euo pipefail
+          if [ "${{ steps.commit.outputs.site }}" = "true" ]; then gh workflow run pages.yml --ref main || true; fi
+          if [ "${{ steps.commit.outputs.desktop }}" = "true" ]; then gh workflow run windows.yml --ref main || true; fi
+          if [ "${{ steps.commit.outputs.desktop }}" = "true" ]; then gh workflow run linux.yml --ref main || true; fi
+          if [ "${{ steps.commit.outputs.android }}" = "true" ]; then gh workflow run android.yml --ref main || true; fi
+          if [ "${{ steps.commit.outputs.ios }}" = "true" ]; then gh workflow run ios.yml --ref main || true; fi
+          echo "Готово"
