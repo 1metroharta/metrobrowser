@@ -1,13 +1,13 @@
 /* Metrobrowser — офлайн-оболочка сайта и стартовой страницы */
 
-const CACHE = 'metrobrowser-site-1796479925';
+const CACHE = 'metrobrowser-site-1796480260';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './styles.css?v=31',
   './app.js',
-  './app.js?v=1796479925',
+  './app.js?v=1796480260',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
