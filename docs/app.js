@@ -345,7 +345,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
    «соль + пароль». Из F12 его нельзя прочитать или расшифровать. */
 
 const ADMIN_SALT = 'mbAdmin#v1:';
-const ADMIN_HASH = '03551ab2b091e96740f71947c1a6484aa73e91ac2e6357bcf488bea24684f733';
+const ADMIN_HASH = 'b7d94f2d3b85cdad1df1f9eebe731ca73c7514bff74491167be8ba0043e84169';
 const ADMIN_KEY = 'mb.admin.unlocked';
 
 const adminDialog = document.getElementById('adminDialog');
