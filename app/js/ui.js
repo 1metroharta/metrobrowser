@@ -545,6 +545,7 @@
           <button type="button" data-ok class="primary">OK</button>
         </div>
       </div>`;
+    overlay.style.zIndex = '130';
     document.body.append(overlay);
     const input = overlay.querySelector('input');
     input.focus();
@@ -698,17 +699,32 @@
       const bar = document.createElement('div');
       bar.className = 'groupBar';
       bar.innerHTML = `
-        <b><span style="color:${esc(expanded.color)}">●</span> ${esc(expanded.name)}</b>
-        <button type="button" data-group-rename>Переименовать</button>
+        <span class="groupBar__dot" style="background:${esc(expanded.color)}"></span>
+        <input class="groupBar__name" type="text" value="${esc(expanded.name)}" maxlength="40" aria-label="Название группы">
         <button type="button" data-group-ungroup>Разгруппировать</button>
         <button type="button" data-group-back>Все вкладки</button>`;
-      bar.querySelector('[data-group-rename]').addEventListener('click', (event) => {
+      const nameInput = bar.querySelector('.groupBar__name');
+      /* Название сохраняется сразу: и по Enter, и по уходу фокуса. */
+      const commitName = () => {
+        const name = String(nameInput.value || '').trim();
+        if (!name) {
+          nameInput.value = expanded.name;
+          return;
+        }
+        if (name !== expanded.name) {
+          MB.renameGroup(expanded.id, name);
+          MB.toast(`Группа «${name}»`);
+        }
+      };
+      nameInput.addEventListener('change', commitName);
+      nameInput.addEventListener('blur', commitName);
+      nameInput.addEventListener('keydown', (event) => {
         event.stopPropagation();
-        ui.promptText('Название группы', expanded.name, (name) => {
-          name = String(name || '').trim();
-          if (name) MB.renameGroup(expanded.id, name);
-          ui.renderTabCards();
-        });
+        if (event.key === 'Enter') {
+          commitName();
+          nameInput.blur();
+        }
+        if (event.key === 'Escape') nameInput.value = expanded.name;
       });
       bar.querySelector('[data-group-ungroup]').addEventListener('click', () => {
         MB.ungroup(expanded.id);
@@ -1584,6 +1600,16 @@
       ui.openPanel(action);
       return;
     }
+    if (action === 'find') {
+      ui.closeMenu();
+      toggleFind(true);
+      return;
+    }
+    if (action === 'translate') {
+      ui.closeMenu();
+      MB.toggleTranslate();
+      return;
+    }
     if (action === 'home') {
       ui.closeMenu();
       MB.openHome();
@@ -2023,6 +2049,10 @@
   else ui.afterSelect();
 
   const params = new URLSearchParams(location.search);
+  /* Веб-версия из служебного меню: ?shell=pc или ?shell=phone —
+     принудительно включает нужную раскладку панелей. */
+  const shell = params.get('shell');
+  if (shell === 'pc' || shell === 'phone') document.documentElement.dataset.shell = shell;
   if (params.get('q')) MB.navigate(params.get('q'));
 
   window.metrobrowser?.ready?.();

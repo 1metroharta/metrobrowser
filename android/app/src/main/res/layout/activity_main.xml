@@ -114,6 +114,15 @@
             android:visibility="gone" />
 
         <ImageButton
+            android:id="@+id/reload"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Обновить"
+            android:src="@drawable/ic_reload"
+            android:tint="@color/muted" />
+
+        <ImageButton
             android:id="@+id/star"
             android:layout_width="36dp"
             android:layout_height="36dp"

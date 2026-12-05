@@ -1306,3 +1306,136 @@ html, body { overflow-x: clip; }
   .hero { padding-inline: 14px; }
   .section { padding-inline: 14px; }
 }
+
+/* ── Служебный доступ ─────────────────────────────────────── */
+
+.footer__admin {
+  margin-left: 8px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  opacity: 0.38;
+  cursor: pointer;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+.footer__admin:hover { opacity: 0.9; color: var(--red); }
+.footer__admin.is-tapped { animation: adminTap 0.28s ease; }
+@keyframes adminTap { 50% { transform: scale(1.18); opacity: 1; } }
+
+.adminDialog {
+  width: min(440px, calc(100vw - 28px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+.adminDialog::backdrop { background: rgba(8, 10, 14, 0.55); backdrop-filter: blur(8px); }
+.adminDialog[open] { animation: dialogIn 0.26s cubic-bezier(0.2, 0.9, 0.2, 1); }
+.adminDialog__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.adminDialog__mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--red), var(--amber));
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+}
+.adminDialog__titles { display: grid; flex: 1; line-height: 1.25; }
+.adminDialog__titles b { font-size: 16px; }
+.adminDialog__titles small { font-size: 11px; color: var(--muted); }
+.adminDialog__x {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--field);
+  color: var(--muted);
+}
+.adminDialog__x:hover { color: var(--ink); }
+.adminDialog__body { padding: 16px; }
+.adminForm { display: grid; gap: 8px; }
+.adminForm label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.adminForm__row { display: flex; gap: 8px; }
+.adminForm__row input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: 0.08em;
+}
+.adminForm__row input:focus { outline: 2px solid rgba(226, 58, 30, 0.45); outline-offset: 1px; }
+.adminForm__row button {
+  padding: 0 16px;
+  border-radius: 11px;
+  background: linear-gradient(120deg, var(--red), var(--amber));
+  color: #fff;
+  font-weight: 700;
+}
+.adminForm__note { margin: 0; font-size: 11.5px; color: var(--muted); min-height: 15px; }
+.adminForm__note.is-error { color: var(--red); }
+.adminForm.is-shake { animation: adminShake 0.3s ease; }
+@keyframes adminShake {
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  100% { transform: none; }
+}
+.adminPanel { display: grid; gap: 9px; animation: dialogIn 0.24s ease; }
+.adminPanel__lead { margin: 0 0 2px; font-size: 12.5px; color: var(--muted); }
+.adminChoice {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.adminChoice:hover { transform: translateY(-1px); border-color: var(--line-strong); }
+.adminChoice__ico { font-size: 20px; }
+.adminChoice span { display: grid; flex: 1; line-height: 1.3; }
+.adminChoice b { font-size: 13.5px; }
+.adminChoice small { font-size: 11px; color: var(--muted); }
+.adminChoice em { font-style: normal; font-size: 11px; color: var(--red); font-weight: 700; }
+.adminPanel__links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.adminPanel__links a {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.adminPanel__links a:hover { color: var(--ink); border-color: var(--line-strong); }
+.adminPanel__out {
+  margin-top: 4px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.adminForm[hidden],
+.adminPanel[hidden] { display: none !important; }

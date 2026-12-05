@@ -340,3 +340,89 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
+/* ── Служебный доступ (только владелец) ─────────────────────
+   Пароль нигде не хранится: на странице лежит лишь SHA-256 от
+   «соль + пароль». Из F12 его нельзя прочитать или расшифровать. */
+
+const ADMIN_SALT = 'mbAdmin#v1:';
+const ADMIN_HASH = '03551ab2b091e96740f71947c1a6484aa73e91ac2e6357bcf488bea24684f733';
+const ADMIN_KEY = 'mb.admin.unlocked';
+
+const adminDialog = document.getElementById('adminDialog');
+const adminTrigger = document.getElementById('adminTrigger');
+const adminForm = document.getElementById('adminForm');
+const adminPass = document.getElementById('adminPass');
+const adminNote = document.getElementById('adminNote');
+const adminPanel = document.getElementById('adminPanel');
+
+async function sha256(text) {
+  if (!window.crypto?.subtle) return null;
+  const data = new TextEncoder().encode(text);
+  const digest = await window.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function showAdminPanel(unlocked) {
+  if (!adminDialog) return;
+  adminForm.hidden = unlocked;
+  adminPanel.hidden = !unlocked;
+  adminNote.textContent = 'Неверный пароль';
+  adminNote.classList.remove('is-error');
+  if (!adminDialog.open) adminDialog.showModal();
+  if (unlocked) adminPanel.querySelector('a')?.focus();
+  else setTimeout(() => adminPass?.focus(), 60);
+}
+
+if (adminTrigger) {
+  let taps = 0;
+  let resetTimer = 0;
+  adminTrigger.addEventListener('click', () => {
+    taps += 1;
+    adminTrigger.classList.remove('is-tapped');
+    void adminTrigger.offsetWidth;
+    adminTrigger.classList.add('is-tapped');
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => { taps = 0; }, 1400);
+    if (taps >= 10) {
+      taps = 0;
+      syncAdminSession();
+      showAdminPanel(sessionStorage.getItem(ADMIN_KEY) === '1');
+    }
+  });
+}
+
+function syncAdminSession() {
+  if (!adminForm || !adminPanel) return;
+  const unlocked = sessionStorage.getItem(ADMIN_KEY) === '1';
+  adminForm.hidden = unlocked;
+  adminPanel.hidden = !unlocked;
+}
+
+adminDialog?.addEventListener('click', (event) => {
+  if (event.target === adminDialog || event.target.closest('[data-admin-close]')) {
+    adminDialog.close();
+  }
+  if (event.target.closest('[data-admin-out]')) {
+    sessionStorage.removeItem(ADMIN_KEY);
+    adminDialog.close();
+  }
+});
+
+adminForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const value = adminPass.value;
+  const hash = await sha256(ADMIN_SALT + value);
+  if (hash && hash === ADMIN_HASH) {
+    sessionStorage.setItem(ADMIN_KEY, '1');
+    adminPass.value = '';
+    showAdminPanel(true);
+  } else {
+    adminNote.textContent = hash ? 'Неверный пароль' : 'Нужен защищённый протокол (https)';
+    adminNote.classList.add('is-error');
+    adminForm.classList.remove('is-shake');
+    void adminForm.offsetWidth;
+    adminForm.classList.add('is-shake');
+    adminPass.select();
+    if (navigator.vibrate) navigator.vibrate(30);
+  }
+});

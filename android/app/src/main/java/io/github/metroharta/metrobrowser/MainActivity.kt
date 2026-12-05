@@ -244,6 +244,7 @@ class MainActivity : Activity() {
             activeTab?.webView?.let { if (it.canGoForward()) it.goForward() }
         }
         starButton.setOnClickListener { toggleBookmark() }
+        findViewById<ImageButton>(R.id.reload).setOnClickListener { reloadActiveTab() }
         translateButton.setOnClickListener { toggleTranslate() }
 
         installAddressBehaviour()
@@ -393,10 +394,7 @@ class MainActivity : Activity() {
     private fun buildBottomBar() {
         bottomBar.removeAllViews()
         bottomBar.addView(dockItem(R.drawable.ic_home, getString(R.string.home)) { navigate(homeTarget()) })
-        bottomBar.addView(dockItem(R.drawable.ic_reload, "Обновить") {
-            val view = activeTab?.webView ?: return@dockItem
-            if (view.progress < 100) view.stopLoading() else view.reload()
-        })
+        bottomBar.addView(dockItem(R.drawable.ic_plus, "Новая") { createTab(null) })
         bottomBar.addView(dockItemWithBadge(R.drawable.ic_tabs, "Вкладки") { showTabs() })
         val menuItem = dockItem(R.drawable.ic_more, "Меню") { showMainMenu() }
         if (updateAvailable) {
@@ -423,6 +421,11 @@ class MainActivity : Activity() {
         } else {
             bottomBar.addView(menuItem)
         }
+    }
+
+    private fun reloadActiveTab() {
+        val view = activeTab?.webView ?: return
+        if (view.progress in 1..99) view.stopLoading() else view.reload()
     }
 
     private fun dockItem(iconRes: Int, label: String, action: (View) -> Unit): View {
@@ -1367,6 +1370,14 @@ class MainActivity : Activity() {
         return group
     }
 
+    private fun commitGroupName(group: Group, field: EditText) {
+        val next = field.text.toString().trim().ifBlank { "Группа" }
+        if (next == group.name) return
+        group.name = next
+        saveGroups()
+        renderChips()
+    }
+
     private fun ungroupTab(tabId: Int) {
         groups.forEach { it.tabs.remove(tabId) }
         groups.removeAll { it.tabs.size < 2 }
@@ -1744,12 +1755,27 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         nameField.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                group.name = nameField.text.toString().ifBlank { "Группа" }
-                saveGroups()
-                renderChips()
-            }
+            if (!hasFocus) commitGroupName(group, nameField)
         }
+        nameField.setOnEditorActionListener { _, actionId, event ->
+            val done = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                (event != null && event.keyCode == android.view.KeyEvent.KEYCODE_ENTER)
+            if (done) {
+                commitGroupName(group, nameField)
+                nameField.clearFocus()
+            }
+            done
+        }
+        /* Страховка: имя сохраняется и без потери фокуса — через паузу после ввода. */
+        nameField.addTextChangedListener(object : TextWatcher {
+            private val saver = Runnable { commitGroupName(group, nameField) }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                uiHandler.removeCallbacks(saver)
+                uiHandler.postDelayed(saver, 600)
+            }
+        })
         head.addView(nameField)
         head.addView(TextView(this).apply {
             text = "${group.tabs.size}"
@@ -2362,6 +2388,7 @@ class MainActivity : Activity() {
             return box
         }
 
+        root.addView(sectionLabel("ЧАСТО ИСПОЛЬЗУЕТСЯ"))
         tileRow(
             listOf(
                 tile(R.drawable.ic_plus, "Новая", R.color.ink) { dialog.dismiss(); createTab(null) },
@@ -2370,6 +2397,7 @@ class MainActivity : Activity() {
                 tile(R.drawable.ic_star, "Закладки", R.color.amber) { dialog.dismiss(); showBookmarks() },
             ),
         )
+        root.addView(sectionLabel("ИНСТРУМЕНТЫ"))
         tileRow(
             listOf(
                 tile(R.drawable.ic_download, "Загрузки", R.color.green) { dialog.dismiss(); showDownloadCenter() },
@@ -2383,6 +2411,7 @@ class MainActivity : Activity() {
                 ) { dialog.dismiss(); showSettings() },
             ),
         )
+        root.addView(sectionLabel("НАСТРОЙКИ И ДАННЫЕ"))
         val lastRow = mutableListOf<View>()
         lastRow.add(tile(R.drawable.ic_trash, "Удалить данные", R.color.red) { dialog.dismiss(); showClearData() })
         lastRow.add(tile(R.drawable.ic_globe, "Найти", R.color.muted) { dialog.dismiss(); showFind() })
@@ -2414,7 +2443,7 @@ class MainActivity : Activity() {
         safeShow(dialog)
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(280)),
-            (resources.displayMetrics.heightPixels * 0.94f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.66f).toInt(),
         )
     }
 

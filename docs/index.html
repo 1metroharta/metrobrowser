@@ -14,7 +14,7 @@
 <meta property="og:description" content="Браузер проекта Metro. Жидкое стекло, обои и MetroSearch. Windows, Android, iOS.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="./icon-512.png">
-<link rel="stylesheet" href="./styles.css?v=29">
+<link rel="stylesheet" href="./styles.css?v=30">
 <meta property="version" content="B1.5.2.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -33,7 +33,6 @@
   </a>
   <nav class="topbar__nav">
     <a href="#whatsnew">Что нового</a>
-      <a href="#extensions">Расширения</a>
     <a href="#features">Возможности</a>
     <a href="#extensions">Расширения</a>
     <a href="#download">Скачать</a>
@@ -428,8 +427,50 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
       <a href="#extensions">Расширения</a>
     </div>
   </div>
-  <p class="footer__fine">© <span data-year>2026</span> Metro project · MIT · сделано с уважением к тишине</p>
+  <p class="footer__fine">© <span data-year>2026</span> Metro project · MIT · сделано с уважением к тишине <button class="footer__admin" id="adminTrigger" type="button" aria-label="Служебный доступ">admin</button></p>
 </footer>
+
+<!-- Служебный доступ: 10 нажатий на «admin» в подвале. Пароль не хранится
+     на странице — сверяется только его SHA-256 с солью. -->
+<dialog class="adminDialog" id="adminDialog">
+  <header class="adminDialog__head">
+    <span class="adminDialog__mark">M</span>
+    <span class="adminDialog__titles">
+      <b>Служебный доступ</b>
+      <small>тестовый режим · только для владельца</small>
+    </span>
+    <button class="adminDialog__x" type="button" data-admin-close aria-label="Закрыть">✕</button>
+  </header>
+  <div class="adminDialog__body">
+    <form class="adminForm" id="adminForm" autocomplete="off">
+      <label for="adminPass">Секретный пароль</label>
+      <div class="adminForm__row">
+        <input id="adminPass" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="••••••••••••">
+        <button type="submit">Войти</button>
+      </div>
+      <p class="adminForm__note" id="adminNote">Неверный пароль</p>
+    </form>
+    <div class="adminPanel" id="adminPanel" hidden>
+      <p class="adminPanel__lead">Веб-версия браузера для тестов. Выберите оформление — оно откроется в новой вкладке.</p>
+      <a class="adminChoice" href="./web/index.html?shell=pc" target="_blank" rel="noopener">
+        <span class="adminChoice__ico">🖥</span>
+        <span><b>Веб-версия · ПК</b><small>полная панель, вкладки, меню снизу</small></span>
+        <em>открыть</em>
+      </a>
+      <a class="adminChoice" href="./web/index.html?shell=phone" target="_blank" rel="noopener">
+        <span class="adminChoice__ico">📱</span>
+        <span><b>Веб-версия · телефон</b><small>нижняя панель и меню-шторка</small></span>
+        <em>открыть</em>
+      </a>
+      <div class="adminPanel__links">
+        <a href="https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk" target="_blank" rel="noopener">APK для Android</a>
+        <a href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup-1.5.3.exe" target="_blank" rel="noopener">Установщик Windows</a>
+        <a href="https://github.com/1metroharta/metrobrowser" target="_blank" rel="noopener">Исходники</a>
+      </div>
+      <button class="adminPanel__out" type="button" data-admin-out>Выйти из тестового режима</button>
+    </div>
+  </div>
+</dialog>
 
 <div class="iosHint" id="iosHint" hidden>
   <img src="./icon-192.png" alt="" width="38" height="38">
@@ -437,6 +478,6 @@ xcodebuild -project Metrobrowser.xcodeproj -scheme Metrobrowser \
   <button type="button" data-ios-hint-close aria-label="Скрыть">✕</button>
 </div>
 
-<script src="./app.js?v=20" type="module"></script>
+<script src="./app.js?v=21" type="module"></script>
 </body>
 </html>

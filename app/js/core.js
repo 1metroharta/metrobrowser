@@ -290,6 +290,59 @@
     },
   });
 
+  /* ── Память ──────────────────────────────────────────────
+     Chromium держит каждую вкладку отдельным процессом. Раньше все
+     вкладки жили одновременно, и на 8–10 тяжёлых сайтах приложение
+     падало по памяти. Теперь одновременно живут не больше
+     MAX_LIVE_VIEWS страниц: самую старую фоновую мы выгружаем, а
+     при возврате она загружается заново. */
+
+  MB.MAX_LIVE_VIEWS = 5;
+
+  const mountTabView = (tab) => {
+    const view = document.createElement('webview');
+    view.setAttribute('partition', tab.private ? `private:mb${tab.id}` : 'persist:metrobrowser');
+    view.setAttribute('allowpopups', 'false');
+    view.setAttribute('src', 'about:blank');
+    view.dataset.tabId = String(tab.id);
+    MB.bindView(tab, view);
+    tab.view = view;
+    tab.node = view;
+    tab.suspended = false;
+    el.views.append(view);
+  };
+
+  MB.suspendTab = (tab) => {
+    if (!MB.IS_APP || !tab || !tab.node || tab.id === activeId) return false;
+    if (!tab.url) return false;
+    try { tab.view?.stop?.(); } catch { /* уже остановлена */ }
+    try { tab.node.remove(); } catch { /* уже удалена */ }
+    tab.view = null;
+    tab.node = null;
+    tab.loading = false;
+    tab.suspended = true;
+    return true;
+  };
+
+  MB.reviveTab = (tab) => {
+    if (!tab || !tab.suspended || !MB.IS_APP) return;
+    mountTabView(tab);
+    if (tab.url) MB.navigate(tab.url, tab);
+    MB.ui?.syncTabUi?.();
+  };
+
+  /* Держим в памяти только свежие вкладки. */
+  const trimLiveViews = () => {
+    if (!MB.IS_APP) return;
+    const live = Array.from(MB.tabs.values())
+      .filter((tab) => tab.node && tab.id !== activeId && tab.url)
+      .sort((a, b) => (a.lastUsed || 0) - (b.lastUsed || 0));
+    while (live.length > MB.MAX_LIVE_VIEWS) {
+      const tab = live.shift();
+      if (tab && MB.suspendTab(tab)) tab.view = null;
+    }
+  };
+
   MB.createTab = (url, options) => {
     const opts = Object.assign({ activate: true }, options || {});
     const id = ++tabSeq;
@@ -311,15 +364,7 @@
     };
 
     if (MB.IS_APP) {
-      const view = document.createElement('webview');
-      view.setAttribute('partition', tab.private ? `private:mb${id}` : 'persist:metrobrowser');
-      view.setAttribute('allowpopups', 'false');
-      view.setAttribute('src', 'about:blank');
-      view.dataset.tabId = String(id);
-      MB.bindView(tab, view);
-      tab.view = view;
-      tab.node = view;
-      el.views.append(view);
+      mountTabView(tab);
     } else {
       const page = document.createElement('div');
       page.className = 'pageView';
@@ -427,6 +472,9 @@
     if (!tab) return;
     const skipNavigate = options && options.skipNavigate;
     activeId = id;
+    if (tab.suspended) MB.reviveTab(tab);
+    tab.lastUsed = Date.now();
+    trimLiveViews();
 
     for (const other of MB.tabs.values()) {
       if (!other.node) continue;
@@ -453,13 +501,16 @@
     if (tab.node) {
       try {
         tab.node.hidden = true;
+        const node = tab.node;
         setTimeout(() => {
-          try { tab.node?.remove(); } catch { /* уже удалена */ }
+          try { node.remove(); } catch { /* уже удалена */ }
         }, 0);
       } catch {
         /* уже удалена */
       }
     }
+    tab.view = null;
+    tab.node = null;
     MB.tabs.delete(id);
     MB.groups = MB.groups
       .map((group) => ({ ...group, tabs: group.tabs.filter((tabId) => tabId !== id) }))
