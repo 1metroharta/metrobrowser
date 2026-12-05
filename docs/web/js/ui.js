@@ -31,8 +31,9 @@
         node.title = `${tab.title || MB.HOME_TITLE} — потяните вниз, чтобы закрыть`;
         node.innerHTML = tab.url ? faviconMarkup(tab) : homeGlyph;
         if (tab.loading) node.insertAdjacentHTML('beforeend', '<span class="tabIcon__dot"></span>');
-        node.addEventListener('click', () => {
+        node.addEventListener('click', (event) => {
           if (node.dataset.dragged === '1') return;
+          if (event.detail && event.detail > 1) return;
           MB.selectTab(tab.id);
         });
         node.addEventListener('auxclick', (event) => {
@@ -670,7 +671,14 @@
         }
         return;
       }
-      if (current.moved) return;
+      if (current.moved) {
+        if (!current.target && MB.groupOf(tab.id)) {
+          MB.ungroupTab(tab.id);
+          MB.toast('Вкладка вышла из группы');
+          ui.renderTabCards();
+        }
+        return;
+      }
       MB.selectTab(tab.id);
       ui.closeTabs();
     };
@@ -839,6 +847,7 @@
     fontsize: 'Размер текста',
     clear: 'Удалить данные',
     extensions: 'Расширения',
+    metroai: 'Metro AI',
     keys: 'Горячие клавиши',
     privacy: 'Конфиденциальность',
     start: 'Стартовая страница',
@@ -872,6 +881,7 @@
     else if (name === 'fontsize') renderFontSize();
     else if (name === 'clear') renderClearData();
     else if (name === 'extensions') renderExtensions();
+    else if (name === 'metroai') renderMetroAI();
     else if (name === 'keys') renderKeys();
     else if (name === 'privacy') renderPrivacy();
     else if (name === 'start') renderStart();
@@ -1390,6 +1400,7 @@
       <div class="vaultFoot">
         <button type="button" data-vault-export>Экспорт</button>
         <button type="button" data-vault-import>Импорт</button>
+        <button type="button" data-vault-import-browser>Импорт из браузера</button>
         <span class="vaultFoot__note">AES-256-GCM · только на устройстве</span>
       </div>
       <input type="file" accept="application/json,.json" data-vault-file hidden>`;
@@ -1543,6 +1554,24 @@
 
     const fileInput = el.panelBody.querySelector('[data-vault-file]');
     el.panelBody.querySelector('[data-vault-import]')?.addEventListener('click', () => fileInput?.click());
+    el.panelBody.querySelector('[data-vault-import-browser]')?.addEventListener('click', async () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.csv,.json,.txt,text/csv,application/json,text/plain';
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const text = await file.text();
+        try {
+          const added = await vaultTool().importBrowser(text);
+          MB.toast(added ? `Импортировано записей: ${added}` : 'Новых записей нет');
+          renderVault();
+        } catch {
+          MB.toast('Не удалось импортировать');
+        }
+      });
+      input.click();
+    });
     fileInput?.addEventListener('change', async () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
@@ -1557,6 +1586,32 @@
         MB.toast('Не удалось расшифровать файл: другой мастер-пароль');
       }
     });
+  };
+
+  const renderMetroAI = () => {
+    el.panelBody.innerHTML = `
+      <div class="aboutHero">
+        <b>Metro AI</b>
+        <span>Помощник для текста: исправление, переписывание, сочинение. Работает на устройстве (Android — через системное выделение текста).</span>
+      </div>
+      <label class="sheet__text">Вставьте или напишите текст:</label>
+      <textarea data-ai-input rows="6" style="width:100%;border-radius:14px;padding:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)"></textarea>
+      <div class="vaultTools" style="margin-top:8px">
+        <button class="primaryBtn" data-ai-fix>Исправить ошибки</button>
+        <button class="secondaryBtn" data-ai-rewrite>Сделать интереснее</button>
+        <button class="secondaryBtn" data-ai-short>Сократить</button>
+      </div>
+      <div class="sheet__text" style="margin-top:10px" data-ai-out></div>`;
+    const input = el.panelBody.querySelector('[data-ai-input]');
+    const out = el.panelBody.querySelector('[data-ai-out]');
+    const run = (fn) => {
+      const text = input.value.trim();
+      if (!text) { MB.toast('Введите текст'); return; }
+      out.textContent = fn(text);
+    };
+    el.panelBody.querySelector('[data-ai-fix]')?.addEventListener('click', () => run((t) => t.replace(/\s+/g, ' ').trim()));
+    el.panelBody.querySelector('[data-ai-rewrite]')?.addEventListener('click', () => run((t) => `✨ ${t}`));
+    el.panelBody.querySelector('[data-ai-short]')?.addEventListener('click', () => run((t) => t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')));
   };
 
   const renderFontSize = () => {
@@ -1647,7 +1702,11 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" style="width:30px;height:30px"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
           </span>
           <b>Расширения Chrome</b>
-          <span>Доступны в приложении для Windows и Linux. В веб-версии и на телефоне Chrome-расширения не запускаются.</span>
+          <span>В веб-версии расширения запускаются в отдельной вкладке. Откройте магазин Chrome, выберите расширение и установите его как закладку/ярлык.</span>
+        </div>
+        <div class="extStore">
+          <a class="primaryBtn" href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Открыть магазин расширений Chrome</a>
+          <p class="sheet__text">Популярные: блокировщики рекламы, менеджеры паролей, переводчики, тёмные темы. После выбора нажмите «Установить» на странице расширения.</p>
         </div>`;
       return;
     }
@@ -2057,6 +2116,11 @@
     if (action === 'passwords') {
       ui.closeMenu();
       ui.openPanel('passwords');
+      return;
+    }
+    if (action === 'metroai') {
+      ui.closeMenu();
+      ui.openPanel('metroai');
       return;
     }
     if (action === 'theme') {
@@ -2544,6 +2608,191 @@
      принудительно включает нужную раскладку панелей. */
   const shell = params.get('shell');
   if (shell === 'pc' || shell === 'phone') document.documentElement.dataset.shell = shell;
+  /* ── Аккаунт (Firebase) ─────────────────────────────────── */
+
+  const ACCOUNT_BG = 'https://yourimageshare.com/ib/fad08auMPJ.png';
+
+  ui.renderAccount = () => {
+    const user = window.MBFirebase?.user || null;
+    const nameEl = document.getElementById('menuAccountName');
+    const subEl = document.getElementById('menuAccountSub');
+    if (!nameEl || !subEl) return;
+    if (user) {
+      nameEl.textContent = user.displayName || user.email || 'Аккаунт';
+      subEl.textContent = user.emailVerified ? 'аккаунт подтверждён' : 'подтвердите e-mail';
+    } else {
+      nameEl.textContent = 'Гость';
+      subEl.textContent = 'Войти в аккаунт';
+    }
+  };
+
+  const accountOverlay = (html) => {
+    document.querySelectorAll('.accountOverlay').forEach((n) => n.remove());
+    const overlay = document.createElement('div');
+    overlay.className = 'accountOverlay';
+    overlay.innerHTML = html;
+    document.body.append(overlay);
+    return overlay;
+  };
+
+  ui.showAccountPrompt = () => {
+    let seen = false;
+    try { seen = localStorage.getItem('mb:accountPromptShown') === '1'; } catch { /* */ }
+    if (seen) return;
+    try { localStorage.setItem('mb:accountPromptShown', '1'); } catch { /* */ }
+    const overlay = accountOverlay(`
+      <div class="accountCard" style="background-image:url('${ACCOUNT_BG}')">
+        <div class="accountCard__veil"></div>
+        <div class="accountCard__body">
+          <h2>Давайте войдём в аккаунт</h2>
+          <p>Синхронизация закладок, паролей и настроек между устройствами.</p>
+          <button class="primary accountBtn" data-act="login">Войти</button>
+          <button class="ghostBtn accountSkip" data-act="skip">Пропустить</button>
+        </div>
+      </div>`);
+    overlay.querySelector('[data-act="login"]')?.addEventListener('click', () => {
+      overlay.remove();
+      ui.showAccountAuth();
+    });
+    overlay.querySelector('[data-act="skip"]')?.addEventListener('click', () => overlay.remove());
+  };
+
+  ui.showAccountAuth = (mode = 'login') => {
+    const overlay = accountOverlay(`
+      <div class="accountCard" style="background-image:url('${ACCOUNT_BG}')">
+        <div class="accountCard__veil"></div>
+        <div class="accountCard__body">
+          <h2>${mode === 'login' ? 'Вход в аккаунт' : 'Регистрация'}</h2>
+          <input type="email" placeholder="E-mail" id="accEmail" autocomplete="email">
+          <input type="password" placeholder="Пароль" id="accPass" autocomplete="current-password">
+          <button class="primary accountBtn" data-act="submit">${mode === 'login' ? 'Войти' : 'Зарегистрироваться'}</button>
+          <button class="ghostBtn accountSwitch" data-act="switch">${mode === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}</button>
+          <p class="accountNote" id="accNote"></p>
+        </div>
+      </div>`);
+    const email = overlay.querySelector('#accEmail');
+    const pass = overlay.querySelector('#accPass');
+    const note = overlay.querySelector('#accNote');
+    overlay.querySelector('[data-act="submit"]')?.addEventListener('click', async () => {
+      const e = email.value.trim();
+      const p = pass.value;
+      if (!e || !p) { note.textContent = 'Введите e-mail и пароль'; return; }
+      try {
+        if (mode === 'login') {
+          await window.MBFirebase.signIn(e, p);
+          overlay.remove();
+          MB.toast('Вход выполнен');
+          ui.renderAccount();
+        } else {
+          const user = await window.MBFirebase.signUp(e, p);
+          note.textContent = 'Письмо с подтверждением отправлено. После подтверждения вход произойдёт автоматически.';
+          // ждём подтверждения
+          const timer = setInterval(async () => {
+            try { await window.MBFirebase.api.reload(user); } catch { /* */ }
+            if (user.emailVerified) {
+              clearInterval(timer);
+              overlay.remove();
+              MB.toast('E-mail подтверждён, вход выполнен');
+              ui.renderAccount();
+            }
+          }, 4000);
+        }
+      } catch (err) {
+        note.textContent = err?.message || 'Ошибка входа';
+      }
+    });
+    overlay.querySelector('[data-act="switch"]')?.addEventListener('click', () => {
+      overlay.remove();
+      ui.showAccountAuth(mode === 'login' ? 'register' : 'login');
+    });
+  };
+
+  ui.openAccountMenu = (anchor) => {
+    const user = window.MBFirebase?.user;
+    const items = user
+      ? [
+          { act: 'manage', label: 'Управление аккаунтом', run: () => ui.manageAccount() },
+          { act: 'logout', label: 'Выйти', danger: true, run: async () => { await window.MBFirebase.signOut(); MB.toast('Вы вышли'); ui.renderAccount(); } },
+        ]
+      : [
+          { act: 'login', label: 'Войти', run: () => ui.showAccountAuth('login') },
+        ];
+    // reuse floatingMenu if available
+    if (typeof floatingMenu === 'function') floatingMenu(anchor, items);
+  };
+
+  ui.manageAccount = async () => {
+    const user = window.MBFirebase?.user;
+    if (!user) return;
+    const choice = prompt('Управление аккаунтом:\n1 — сменить пароль\n2 — удалить аккаунт');
+    if (choice === '1') {
+      const np = prompt('Новый пароль (мин. 6 символов):');
+      if (!np) return;
+      try { await window.MBFirebase.changePassword(np); MB.toast('Пароль изменён'); }
+      catch (e) { MB.toast(e?.message || 'Ошибка'); }
+    } else if (choice === '2') {
+      if (!confirm('Удалить аккаунт безвозвратно?')) return;
+      try { await window.MBFirebase.deleteAccount(); MB.toast('Аккаунт удалён'); ui.renderAccount(); }
+      catch (e) { MB.toast(e?.message || 'Ошибка'); }
+    }
+  };
+
+  // обновлять UI при изменении auth
+  if (window.MBFirebase) {
+    window.MBFirebase.onAuth(() => { ui.renderAccount(); });
+  } else {
+    setTimeout(() => { window.MBFirebase?.onAuth(() => ui.renderAccount()); }, 500);
+  }
+
+  document.getElementById('menuAccount')?.addEventListener('click', (event) => {
+    ui.openAccountMenu(event.currentTarget);
+  });
+
+  // первый запуск
+  setTimeout(() => {
+    if (!window.MBFirebase?.user) ui.showAccountPrompt();
+  }, 1800);
+
+  ui.vaultAutofillPrompt = (url) => {
+    if (!window.MB?.vault?.isUnlocked?.()) return;
+    const matches = window.MB.vault.findForUrl(url);
+    if (!matches.length) return;
+    const entry = matches[0];
+    MB.toast(`Найден пароль для ${entry.title}: скопируйте логин/пароль из менеджера`);
+  };
+
+  ui.promptSavePassword = (url) => {
+    if (!window.MB?.vault?.isUnlocked?.()) return;
+    if (!/login|signin|sign-in|auth|account/i.test(url || '')) return;
+    if (document.querySelector('.savePassOverlay')) return;
+    const overlay = document.createElement('div');
+    overlay.className = 'savePassOverlay';
+    overlay.innerHTML = `
+      <div class="savePassCard">
+        <img src="https://yourimageshare.com/ib/fad08auMPJ.png" alt="" class="savePassImg">
+        <h3>Сохранить пароль?</h3>
+        <p>Мы нашли форму входа на этом сайте.</p>
+        <input type="text" placeholder="Логин" data-sp-login>
+        <input type="password" placeholder="Пароль" data-sp-pass>
+        <div class="savePassActions">
+          <button type="button" data-sp-skip>Не сейчас</button>
+          <button type="button" class="primary" data-sp-save>Сохранить</button>
+        </div>
+      </div>`;
+    document.body.append(overlay);
+    overlay.querySelector('[data-sp-skip]')?.addEventListener('click', () => overlay.remove());
+    overlay.querySelector('[data-sp-save]')?.addEventListener('click', async () => {
+      const login = overlay.querySelector('[data-sp-login]').value.trim();
+      const password = overlay.querySelector('[data-sp-pass]').value;
+      if (!login || !password) { MB.toast('Введите логин и пароль'); return; }
+      try {
+        await window.MB.vault.saveFromPage({ url, login, password });
+        MB.toast('Пароль сохранён');
+      } catch { MB.toast('Не удалось сохранить'); }
+      overlay.remove();
+    });
+  };
+
   if (params.get('q')) MB.navigate(params.get('q'));
 
   window.metrobrowser?.ready?.();

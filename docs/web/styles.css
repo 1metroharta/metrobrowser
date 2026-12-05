@@ -63,25 +63,25 @@ html[data-theme='dark'] {
    размытие фона, светлую кромку и блик сверху. */
 
 html[data-glass='on'] {
-  --panel: rgba(255, 253, 248, 0.78);
-  --card: rgba(255, 255, 255, 0.4);
-  --chrome: rgba(255, 253, 248, 0.42);
-  --field: rgba(255, 255, 255, 0.32);
-  --field-2: rgba(255, 255, 255, 0.46);
-  --tile-bg: rgba(255, 255, 255, 0.28);
-  --line: rgba(255, 255, 255, 0.55);
-  --line-strong: rgba(255, 255, 255, 0.8);
-  --shell-blur: 28px;
+  --panel: rgba(255, 253, 248, 0.9);
+  --card: rgba(255, 255, 255, 0.62);
+  --chrome: rgba(255, 253, 248, 0.72);
+  --field: rgba(255, 255, 255, 0.55);
+  --field-2: rgba(255, 255, 255, 0.7);
+  --tile-bg: rgba(255, 255, 255, 0.5);
+  --line: rgba(255, 255, 255, 0.78);
+  --line-strong: rgba(255, 255, 255, 0.92);
+  --shell-blur: 36px;
 }
 html[data-theme='dark'][data-glass='on'] {
-  --panel: rgba(24, 28, 37, 0.78);
-  --card: rgba(40, 46, 58, 0.44);
-  --chrome: rgba(16, 19, 26, 0.44);
-  --field: rgba(255, 255, 255, 0.1);
-  --field-2: rgba(255, 255, 255, 0.16);
-  --tile-bg: rgba(255, 255, 255, 0.08);
-  --line: rgba(255, 255, 255, 0.2);
-  --line-strong: rgba(255, 255, 255, 0.36);
+  --panel: rgba(24, 28, 37, 0.9);
+  --card: rgba(40, 46, 58, 0.72);
+  --chrome: rgba(16, 19, 26, 0.76);
+  --field: rgba(255, 255, 255, 0.22);
+  --field-2: rgba(255, 255, 255, 0.32);
+  --tile-bg: rgba(255, 255, 255, 0.2);
+  --line: rgba(255, 255, 255, 0.32);
+  --line-strong: rgba(255, 255, 255, 0.52);
 }
 
 /* Цветная среда, которую видно сквозь стекло. */

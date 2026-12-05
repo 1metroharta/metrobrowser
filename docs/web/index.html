@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<meta name="version" content="B1.5.2.2 beta">
+<meta name="version" content="B1.5.3 beta">
 <link rel="stylesheet" href="./styles.css?v=40">
 </head>
 <body>
@@ -41,7 +41,6 @@
       <span>в Metrobrowser</span>
     </h1>
     <p class="intro__lede">Ваш маршрут по интернету: живые обои, вкладки-папки и MetroSearch.</p>
-    <div class="intro__progress"><i></i></div>
     <button class="intro__start" id="introStart" type="button">Начать</button>
     <button class="intro__skip" id="introSkip" type="button">Пропустить</button>
   </div>
@@ -155,9 +154,9 @@
       <span class="menu__mark" aria-hidden="true">
         <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
       </span>
-      <span class="menu__title">
-        <b>Metrobrowser</b>
-        <small>версия B1.5.2.2 beta · MetroSearch</small>
+      <span class="menu__title" id="menuAccount">
+        <b id="menuAccountName">Гость</b>
+        <small id="menuAccountSub">Войти в аккаунт</small>
       </span>
       <button class="menu__x" type="button" data-close-menu aria-label="Закрыть меню">✕</button>
     </header>
@@ -217,6 +216,10 @@
       <button class="menu__tile" type="button" data-menu="extensions">
         <i class="menu__ico menu__ico--green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></i>
         <span>Расширения</span>
+      </button>
+      <button class="menu__tile" type="button" data-menu="metroai">
+        <i class="menu__ico menu__ico--violet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg></i>
+        <span>Metro AI</span>
       </button>
       <button class="menu__tile" type="button" data-menu="incognito">
         <i class="menu__ico menu__ico--violet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h16l-1.6-4.4A2 2 0 0 0 16.5 7h-9a2 2 0 0 0-1.9 1.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.6" cy="16.2" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.4" cy="16.2" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 16.2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i>
@@ -326,7 +329,7 @@
   <div class="sheet__body">
     <div class="aboutHero">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-      <b>Metrobrowser B1.5.2.2 beta</b>
+      <b>Metrobrowser B1.5.3 beta</b>
       <span>Браузер проекта Metro · открытый код</span>
     </div>
     <div class="aboutRows">
@@ -357,6 +360,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="./js/translate.js?v=40"></script>
+<script type="module" src="./js/firebase.js?v=40"></script>
 <script src="./browser.js?v=40"></script>
 <script>
 /* ── Заставка первого запуска ────────────────────────────────

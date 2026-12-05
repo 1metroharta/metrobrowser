@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "version": "B1.5.2.2",
+  "version": "B1.5.3",
   "published": "2026-12-05",
-  "notes": "Бета 1.5.2.2: менеджер паролей с шифрованием, починен тест-режим и читаемый режим страниц, поиск по вкладкам, калькулятор в адресной строке и генератор паролей.",
+  "notes": "Бета 1.5.3: веб-версия как Android, вход в аккаунт Firebase, менеджер паролей с импортом/автозаполнением, Metro AI, расширения, прозрачное стекло по умолчанию выключено.",
   "android": {
-    "version": "B1.5.2.2",
-    "versionCode": 12,
+    "version": "B1.5.3",
+    "versionCode": 13,
     "minSdk": 26,
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/android-latest"
   },
   "desktop": {
-    "version": "B1.5.2.2",
+    "version": "B1.5.3",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe",
     "portable": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Portable.exe",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"
   },
   "ios": {
-    "version": "B1.5.2.2",
+    "version": "B1.5.3",
     "page": "https://github.com/1metroharta/metrobrowser/releases"
   },
   "linux": {
-    "version": "B1.5.2.2",
+    "version": "B1.5.3",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage",
     "arm64": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-arm64.AppImage",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"

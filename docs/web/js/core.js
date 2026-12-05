@@ -61,8 +61,8 @@
   MB.INCOGNITO = new URLSearchParams(window.location.search || '').get('incognito') === '1';
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = 'B1.5.2.2';
-  MB.DISPLAY_VERSION = 'B1.5.2.2';
+  MB.APP_VERSION = 'B1.5.3';
+  MB.DISPLAY_VERSION = 'B1.5.3';
   MB.CHANNEL = 'beta';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
   MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe';
@@ -677,6 +677,12 @@
     }
     MB.ui?.renderTabs?.();
     MB.saveSession();
+    if (!current.private) {
+      setTimeout(() => {
+        MB.ui?.vaultAutofillPrompt?.(target);
+        MB.ui?.promptSavePassword?.(target);
+      }, 1200);
+    }
   };
 
   /* ── Кэш адресов: подсказки и автодополнение ───────────── */
