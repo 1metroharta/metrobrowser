@@ -20,16 +20,25 @@ jobs:
 
       - name: Распаковка
         run: |
-          unzip -o metrobrowser.zip -d . -x '.github/*'
-          rm -f metrobrowser.zip
+          set -euo pipefail
+          # В архиве может лежать служебный .git (указатель на рабочее дерево),
+          # а также .ref, .logs, artifacts. unzip не может перезаписать папку .git
+          # и падает с кодом 50, поэтому настоящий .git на время убираем.
+          rm -rf "$RUNNER_TEMP/repo-git"
+          mv .git "$RUNNER_TEMP/repo-git"
+          unzip -o metrobrowser.zip -d . -x '.github/*' || true
+          rm -rf .git .ref .logs artifacts
+          mv "$RUNNER_TEMP/repo-git" .git
+          rm -f metrobrowser.zip metrobrowser.apk metrobrowser-site.zip
           ls -1
 
       - name: Коммит исходников
         run: |
+          set -euo pipefail
           git config user.name "metrobrowser-bot"
           git config user.email "actions@github.com"
           git add -A
-          git commit -m "Исходники Metrobrowser из архива" || echo "нет изменений"
+          git commit -m "Исходники Metrobrowser из архива [skip ci]" || echo "нет изменений"
           git push
 
       - name: Запуск сборок
@@ -38,5 +47,6 @@ jobs:
         run: |
           gh workflow run pages.yml --ref main || true
           gh workflow run windows.yml --ref main || true
+          gh workflow run linux.yml --ref main || true
           gh workflow run android.yml --ref main || true
           gh workflow run ios.yml --ref main || true
