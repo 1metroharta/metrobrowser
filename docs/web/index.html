@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<meta name="version" content="B1.5.2.1">
-<link rel="stylesheet" href="./styles.css?v=39">
+<meta name="version" content="B1.5.2.2 beta">
+<link rel="stylesheet" href="./styles.css?v=40">
 </head>
 <body>
 
@@ -157,7 +157,7 @@
       </span>
       <span class="menu__title">
         <b>Metrobrowser</b>
-        <small>версия B1.5.2.1 · MetroSearch</small>
+        <small>версия B1.5.2.2 beta · MetroSearch</small>
       </span>
       <button class="menu__x" type="button" data-close-menu aria-label="Закрыть меню">✕</button>
     </header>
@@ -246,9 +246,9 @@
         <i class="menu__ico menu__ico--red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.8h4V7M6.6 7l.9 12.2h9l.9-12.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 10.4v5.6M13.6 10.4v5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i>
         <span>Удалить данные</span>
       </button>
-      <button class="menu__tile" type="button" data-menu="about">
-        <i class="menu__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.6V17M12 7.4v.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i>
-        <span>О браузере</span>
+      <button class="menu__tile" type="button" data-menu="passwords">
+        <i class="menu__ico menu__ico--violet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.6" y="10.4" width="14.8" height="9.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/><path d="M12 16.1v1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i>
+        <span>Пароли</span>
       </button>
     </div>
     <div class="menu__rule menu__rule--bottom"></div>
@@ -287,6 +287,10 @@
       <button class="tabspane__x" type="button" data-close-tabs aria-label="Закрыть">✕</button>
     </header>
     <p class="tabspane__hint" id="tabspaneHint">Зажмите на секунду — меню. Потяните вкладку на другую — группа.</p>
+    <label class="tabspane__search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.6 15.6 21 21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="tabSearch" type="search" placeholder="Найти вкладку" autocomplete="off" aria-label="Найти вкладку">
+    </label>
     <div class="tabgrid" id="tabCards"></div>
     <div class="tabspane__foot">
       <button class="ghostBtn" id="tabsNewBtn" type="button">+ Новая вкладка</button>
@@ -322,7 +326,7 @@
   <div class="sheet__body">
     <div class="aboutHero">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-      <b>Metrobrowser B1.5.2.1</b>
+      <b>Metrobrowser B1.5.2.2 beta</b>
       <span>Браузер проекта Metro · открытый код</span>
     </div>
     <div class="aboutRows">
@@ -330,6 +334,7 @@
       <div class="aboutRow"><span>Главная страница</span><b>обои, виджеты, стекло</b></div>
       <div class="aboutRow"><span>Перевод</span><b>только на чужих языках</b></div>
       <div class="aboutRow"><span>Обновления</span><b>одной кнопкой</b></div>
+      <div class="aboutRow"><span>Менеджер паролей</span><b>AES-256-GCM</b></div>
       <div class="aboutRow"><span>Поиск по умолчанию</span><b>MetroSearch</b></div>
     </div>
     <div class="aboutLinks">
@@ -351,8 +356,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./js/translate.js?v=39"></script>
-<script src="./browser.js?v=39"></script>
+<script src="./js/translate.js?v=40"></script>
+<script src="./browser.js?v=40"></script>
 <script>
 /* ── Заставка первого запуска ────────────────────────────────
    Только CSS-анимации (transform/opacity), поэтому плавно и на 60/120 Гц.

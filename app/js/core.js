@@ -61,8 +61,9 @@
   MB.INCOGNITO = new URLSearchParams(window.location.search || '').get('incognito') === '1';
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = 'B1.5.2.1';
-  MB.DISPLAY_VERSION = 'B1.5.2.1';
+  MB.APP_VERSION = 'B1.5.2.2';
+  MB.DISPLAY_VERSION = 'B1.5.2.2';
+  MB.CHANNEL = 'beta';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
   MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe';
   MB.UPDATE_PAGE = 'https://github.com/1metroharta/metrobrowser/releases';
@@ -745,6 +746,8 @@
         return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.6V12l3.1 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
       if (kind === 'bookmark')
         return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4.6 2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1L4.6 10l5.1-.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+      if (kind === 'calc')
+        return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.4" y="3" width="15.2" height="18" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 7.4h8M8 12h2M14 12h2M8 16.4h2M14 16.4h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.8 15.8 21 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
     };
     el.suggest.innerHTML = suggestRows
@@ -776,6 +779,12 @@
       seen.add(row.value);
       rows.push(row);
     };
+
+    /* Калькулятор прямо в адресной строке: «2+2*2» → «= 6». */
+    const math = MB.evalMath(value);
+    if (math !== null) {
+      push({ kind: 'calc', title: `= ${math}`, hint: 'Enter — скопировать результат', value: String(math) });
+    }
 
     if (!MB.looksLikeUrl(value)) {
       push({ kind: 'search', title: value, hint: `Искать в ${MB.engine().name}`, value });
@@ -825,6 +834,15 @@
   MB.pickSuggest = (index) => {
     const row = suggestRows[index];
     if (!row) return;
+    if (row.kind === 'calc') {
+      el.omni.value = row.value;
+      MB.closeSuggest();
+      navigator.clipboard?.writeText?.(row.value).then(
+        () => MB.toast(`Скопировано: ${row.value}`),
+        () => MB.toast(`= ${row.value}`),
+      );
+      return;
+    }
     el.omni.value = row.kind === 'search' ? row.title : row.value;
     MB.closeSuggest();
     MB.navigate(row.kind === 'search' ? MB.engine().build(row.value) : row.value);
@@ -1191,43 +1209,279 @@
 
   MB.renderMarkdown = renderMarkdown;
 
-  MB.loadPage = async (tab, url) => {
+  /* ── Калькулятор в адресной строке ─────────────────────── */
+
+  MB.evalMath = (raw) => {
+    const value = String(raw || '')
+      .trim()
+      .replace(/,/g, '.')
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/−/g, '-');
+    if (value.length < 3 || value.length > 60) return null;
+    if (!/^[\d\s+\-*/().%^]+$/.test(value)) return null;
+    if (!/\d/.test(value) || !/[+\-*/^%]/.test(value)) return null;
+    try {
+      const result = Function(`"use strict";return (${value.replace(/\^/g, '**')})`)();
+      if (typeof result !== 'number' || !Number.isFinite(result)) return null;
+      return Number(result.toFixed(8));
+    } catch {
+      return null;
+    }
+  };
+
+  /* ── Чтение страниц для веб-версии ───────────────────────
+     r.jina.ai больше не пускает анонимные запросы (403), поэтому
+     читаемый режим забирает HTML через CORS-прокси и разбирает его
+     сам. Адресов несколько: если один недоступен — работает другой. */
+
+  const READER_SOURCES = [
+    {
+      name: 'urltomarkdown',
+      url: (target) => `https://urltomarkdown.herokuapp.com/?url=${encodeURIComponent(target)}`,
+      markdown: true,
+    },
+    {
+      name: 'allorigins',
+      url: (target) => `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+      html: true,
+    },
+    {
+      name: 'jina',
+      url: (target) => `https://r.jina.ai/${target}`,
+      html: false,
+    },
+    {
+      name: 'allorigins-json',
+      url: (target) => `https://api.allorigins.win/get?url=${encodeURIComponent(target)}`,
+      html: true,
+      json: true,
+    },
+  ];
+
+  /* Прокси бывают медленными: без таймаута вкладка навсегда оставалась
+     с полосками загрузки. 9 секунд на источник — и идём к следующему. */
+  const fetchWithLimit = async (url, ms) => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => controller?.abort(), ms);
+    try {
+      return await fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  MB.htmlToMarkdown = (html, baseUrl) => {
+    let doc;
+    try {
+      doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    } catch {
+      return { markdown: '', title: '' };
+    }
+    if (!doc) return { markdown: '', title: '' };
+    const title = (doc.querySelector('meta[property="og:title"]')?.content || doc.title || '').trim();
+    doc
+      .querySelectorAll('script,style,noscript,svg,canvas,iframe,nav,footer,header,aside,form,button,input,select,textarea,[aria-hidden="true"]')
+      .forEach((node) => node.remove());
+    const root = doc.querySelector('article') || doc.querySelector('main') || doc.body;
+    if (!root) return { markdown: '', title };
+    let base = null;
+    try {
+      base = new URL(baseUrl);
+    } catch {
+      base = null;
+    }
+    const absolute = (href) => {
+      try {
+        return new URL(href, base || undefined).href;
+      } catch {
+        return '';
+      }
+    };
+    const lines = [];
+    const seen = new Set();
+    const clean = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+    const push = (prefix, text) => {
+      const value = clean(text);
+      if (value.length < 2) return;
+      const key = value.toLowerCase().slice(0, 90);
+      if (seen.has(key)) return;
+      seen.add(key);
+      lines.push(prefix + value);
+    };
+    const inline = (node) => {
+      let out = '';
+      node.childNodes.forEach((child) => {
+        if (child.nodeType === 3) {
+          out += child.nodeValue;
+        } else if (child.nodeType === 1) {
+          const name = child.tagName.toLowerCase();
+          if (name === 'a') {
+            const label = clean(child.textContent);
+            const href = absolute(child.getAttribute('href') || '');
+            out += href && label ? `[${label}](${href})` : label;
+          } else if (name === 'br') {
+            out += ' ';
+          } else if (name === 'strong' || name === 'b') {
+            out += `**${clean(child.textContent)}**`;
+          } else {
+            out += inline(child);
+          }
+        }
+      });
+      return out;
+    };
+    const walk = (node) => {
+      for (const child of node.children) {
+        const name = child.tagName.toLowerCase();
+        const text = clean(child.textContent);
+        if (!text) continue;
+        if (/^h[1-6]$/.test(name)) {
+          push('### ', text);
+          continue;
+        }
+        if (name === 'p') {
+          push('', inline(child));
+          continue;
+        }
+        if (name === 'li') {
+          push('- ', inline(child));
+          continue;
+        }
+        if (name === 'blockquote') {
+          push('> ', text);
+          continue;
+        }
+        if (name === 'pre') {
+          push('', text.slice(0, 4000));
+          continue;
+        }
+        if (name === 'a') {
+          push('', inline(child));
+          continue;
+        }
+        if (['ul', 'ol', 'div', 'section', 'article', 'main', 'table', 'tbody', 'tr', 'td', 'span'].includes(name)) {
+          walk(child);
+        }
+      }
+    };
+    walk(root);
+    return { title: clean(title).slice(0, 160), markdown: lines.join('\n\n').slice(0, 60000) };
+  };
+
+  MB.fetchReadable = async (target) => {
+    const errors = [];
+    for (const source of READER_SOURCES) {
+      try {
+        const response = await fetchWithLimit(source.url(target), source.markdown ? 12000 : 9000);
+        if (!response.ok) throw new Error(`http ${response.status}`);
+        let body = await response.text();
+        if (source.json) {
+          const data = JSON.parse(body || '{}');
+          body = String(data.contents || '');
+        }
+        if (!String(body).trim()) throw new Error('пусто');
+        if (source.markdown) {
+          const headerTitle = (response.headers.get('x-title') || '').trim();
+          const title = (headerTitle || MB.hostOf(target)).slice(0, 160);
+          return {
+            title,
+            source: source.name,
+            markdown: `Title: ${title}\n\nMarkdown Content:\n${body}`,
+          };
+        }
+        if (source.html) {
+          const parsed = MB.htmlToMarkdown(body, target);
+          if (!parsed.markdown) throw new Error('нет текста');
+          const title = parsed.title || MB.hostOf(target);
+          return {
+            title,
+            source: source.name,
+            markdown: `Title: ${title}\n\nMarkdown Content:\n${parsed.markdown}`,
+          };
+        }
+        const titleMatch = body.match(/^Title:\s*(.+)$/m);
+        return {
+          title: (titleMatch ? titleMatch[1] : MB.hostOf(target)).trim().slice(0, 160),
+          markdown: body,
+          source: source.name,
+        };
+      } catch (error) {
+        errors.push(`${source.name}: ${error && error.name === 'AbortError' ? 'таймаут' : error && error.message ? error.message : error}`);
+      }
+    }
+    throw new Error(errors.join(' · ') || 'нет ответа');
+  };
+
+  /* Настоящая страница в iframe: быстрее и видно оформление сайта.
+     Если сайт запрещает встраивание — соседняя кнопка «Текст». */
+  const paintWebFrame = (tab, target) => {
+    const node = tab.node;
+    if (!node) return;
+    tab.loading = false;
+    tab.blocks = null;
+    node.classList.add('pageView--web');
+    node.innerHTML = `<div class="pageWeb">
+      <div class="pageWeb__bar">
+        <span class="pageWeb__host" title="${MB.esc(target)}">${MB.esc(MB.hostOf(target))}</span>
+        <span class="pageWeb__seg" role="group" aria-label="Режим отображения">
+          <button type="button" data-web-mode="page" class="is-active">Страница</button>
+          <button type="button" data-web-mode="text">Текст</button>
+        </span>
+        <a class="pageWeb__open" href="${MB.esc(target)}" target="_blank" rel="noopener">Открыть ↗</a>
+      </div>
+      <iframe class="pageWeb__frame" src="${MB.esc(target)}" title="${MB.esc(MB.hostOf(target))}"
+        referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+      <p class="pageWeb__hint">Сайт не встроился? Нажмите «Текст» — откроется читаемая версия с переводами и ссылками.</p>
+    </div>`;
+    node.querySelector('[data-web-mode="text"]')?.addEventListener('click', () => MB.loadTextPage(tab, target));
+    MB.ui?.syncTabUi?.();
+    MB.ui?.renderTabs?.();
+    MB.ui?.syncTranslateState?.();
+    MB.saveSession();
+  };
+
+  MB.loadTextPage = async (tab, url) => {
     if (!tab || !tab.node) return;
     const node = tab.node;
     const target = url || tab.url;
     if (!target) return;
     tab.loading = true;
-    tab.translated = false;
-    node.innerHTML = '<div class="pageView__inner"><div class="pageSkeleton"><i></i><i></i><i></i><i style="width:60%"></i></div></div>';
+    node.classList.remove('pageView--web');
+    node.innerHTML =
+      '<div class="pageView__inner"><div class="pageSkeleton"><i></i><i></i><i></i><i style="width:60%"></i></div></div>';
     MB.ui?.syncTabUi?.();
 
     try {
-      const response = await fetch(`https://r.jina.ai/${target}`, { headers: { 'x-respond-with': 'markdown' } });
-      if (!response.ok) throw new Error(`http ${response.status}`);
-      const markdown = await response.text();
-      const titleMatch = markdown.match(/^Title:\s*(.+)$/m);
-      tab.blocks = { markdown, translatedMd: '' };
-      const title = (titleMatch ? titleMatch[1] : MB.hostOf(target)).trim().slice(0, 120);
-      tab.title = title;
+      const result = await MB.fetchReadable(target);
+      tab.blocks = { markdown: result.markdown, translatedMd: '' };
+      tab.title = result.title || MB.hostOf(target);
       node.innerHTML = `<div class="pageView__inner">
         <div class="pageView__head">
-          <b>${MB.esc(title)}</b>
+          <button class="pageView__mode" type="button" data-web-mode="page">◧ Страница</button>
+          <b>${MB.esc(tab.title)}</b>
           <a class="pageView__open" href="${MB.esc(target)}" target="_blank" rel="noopener">Оригинал ↗</a>
         </div>
-        <article class="pageView__article">${renderMarkdown(markdown)}</article>
+        <article class="pageView__article">${renderMarkdown(result.markdown)}</article>
       </div>`;
+      node.querySelector('[data-web-mode="page"]')?.addEventListener('click', () => paintWebFrame(tab, target));
       node.querySelectorAll('[data-link]').forEach((link) => {
         link.addEventListener('click', (event) => {
           event.preventDefault();
           MB.navigate(link.dataset.link);
         });
       });
-    } catch {
+    } catch (error) {
       node.innerHTML = `<div class="pageView__inner"><div class="pageEmpty">
-        <b>Страница не открылась</b>
-        <p>${MB.esc(MB.hostOf(target))} не ответил. Проверьте адрес или откройте сайт в приложении.</p>
+        <b>Текст не получен</b>
+        <p>${MB.esc(MB.hostOf(target))} не ответил через прокси. Попробуйте ещё раз или откройте оригинал.</p>
+        <p class="pageEmpty__diag">${MB.esc(String(error && error.message ? error.message : error).slice(0, 220))}</p>
+        <button class="primaryBtn" type="button" data-web-retry>Повторить</button>
+        <button class="pageView__mode" type="button" data-web-mode="page">◧ Показать страницу</button>
         <a href="${MB.esc(target)}" target="_blank" rel="noopener">Открыть в новой вкладке ↗</a>
       </div></div>`;
+      node.querySelector('[data-web-retry]')?.addEventListener('click', () => MB.loadTextPage(tab, target));
+      node.querySelector('[data-web-mode="page"]')?.addEventListener('click', () => paintWebFrame(tab, target));
     }
 
     tab.loading = false;
@@ -1235,6 +1489,24 @@
     MB.ui?.renderTabs?.();
     MB.ui?.syncTranslateState?.();
     MB.saveSession();
+  };
+
+  MB.loadPage = async (tab, url) => {
+    if (!tab || !tab.node) return;
+    const target = url || tab.url;
+    if (!target) return;
+    tab.loading = true;
+    tab.translated = false;
+    if (MB.IS_APP) {
+      try {
+        await tab.view?.loadURL?.(target);
+      } catch {
+        /* сообщение покажет did-fail-load */
+      }
+      tab.loading = false;
+      return;
+    }
+    paintWebFrame(tab, target);
   };
 
   /* ── Главная страница и режимы вкладки ─────────────────── */

@@ -1309,7 +1309,7 @@ html, body { overflow-x: clip; }
 
 /* ── Служебный доступ ─────────────────────────────────────── */
 
-.footer__admin {
+.footer__admin { touch-action: manipulation;
   margin-left: 8px;
   padding: 2px 4px;
   border: 0;

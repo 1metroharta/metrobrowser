@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Пароли — Metrobrowser</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  :root {
+    --bg: #f6f4ee; --card: #fffdf8; --field: #f1eee6; --ink: #14161b;
+    --soft: #4d5158; --muted: #83878e; --line: rgba(20, 22, 27, 0.12);
+    --red: #c23a22; --amber: #b4770a; --green: #16795c; --violet: #7b3a8f;
+    --shadow: 0 12px 32px rgba(20, 22, 27, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111317; --card: #191b20; --field: #22252b; --ink: #f4f2ec;
+      --soft: #c3c6cc; --muted: #8d9199; --line: rgba(244, 242, 236, 0.13);
+      --red: #ff7a5f; --amber: #f0b74a; --green: #4ac59a; --violet: #c48ad8;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px 14px calc(24px + env(safe-area-inset-bottom));
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+  .hero { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 10px 0 16px; }
+  .hero .mark {
+    display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px;
+    font-size: 27px; background: var(--field); border: 1px solid var(--line);
+  }
+  .hero small { max-width: 38ch; color: var(--muted); font-size: 12.5px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); }
+  label.field { display: grid; gap: 5px; margin-bottom: 10px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  input, textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--field); color: var(--ink); font: inherit; font-size: 14px;
+  }
+  textarea { resize: vertical; }
+  input:focus, textarea:focus { outline: none; border-color: var(--soft); }
+  button {
+    font: inherit; border: 0; border-radius: 10px; padding: 10px 14px;
+    background: var(--field); color: var(--ink); cursor: pointer;
+  }
+  .primary { width: 100%; background: var(--ink); color: var(--bg); font-weight: 650; }
+  .danger { color: var(--red); background: transparent; border: 1px solid var(--line); }
+  .note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  .note.error { color: var(--red); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .head .grow { flex: 1; }
+  .stats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .stats span { padding: 4px 8px; border-radius: 7px; background: var(--field); font-size: 11px; color: var(--muted); }
+  .stats b { color: var(--ink); }
+  .stats .warn { color: var(--amber); }
+  .tools { display: flex; gap: 8px; margin-bottom: 10px; }
+  .tools input { flex: 1; }
+  .tools button { flex: none; background: var(--ink); color: var(--bg); }
+  .row { display: flex; align-items: center; gap: 8px; padding: 9px 6px; border-radius: 11px; }
+  .row:active { background: var(--field); }
+  .row .mark {
+    flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+    background: var(--field); font-weight: 700; font-size: 14px;
+  }
+  .row .main { flex: 1; min-width: 0; display: grid; }
+  .row .main b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .main small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .row .dot.s0 { background: var(--red); } .row .dot.s1 { background: var(--amber); }
+  .row .dot.s2 { background: var(--green); } .row .dot.s3 { background: var(--green); box-shadow: 0 0 0 3px rgba(22,121,92,.18); }
+  .row .acts { display: flex; gap: 4px; }
+  .row .acts button { padding: 5px 8px; font-size: 12px; color: var(--soft); background: var(--field); }
+  .form { display: grid; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .form__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .form__head b { font-size: 15px; }
+  .form__head button { background: transparent; color: var(--muted); padding: 4px 8px; }
+  .form__row { display: flex; gap: 6px; }
+  .form__row input { flex: 1; min-width: 0; }
+  .form__row button { flex: none; font-size: 12px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  .actions .primary { width: auto; }
+  .meter { height: 5px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--red); transition: width .2s; }
+  details { margin-top: 12px; background: var(--field); border-radius: 12px; padding: 10px 12px; }
+  summary { font-size: 13px; font-weight: 650; color: var(--soft); cursor: pointer; }
+  .gen-out { display: flex; gap: 6px; align-items: center; margin: 10px 0; }
+  .gen-out code { flex: 1; min-width: 0; padding: 9px; border: 1px dashed var(--line); border-radius: 8px; background: var(--card); word-break: break-all; font-size: 13px; }
+  .gen-out button { font-size: 12px; padding: 8px; }
+  .gen-row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .gen-row input[type=range] { flex: 1; }
+  .checks { display: flex; gap: 14px; margin: 10px 0; font-size: 12.5px; color: var(--soft); }
+  .checks label { display: flex; align-items: center; gap: 5px; }
+  .checks input { width: auto; accent-color: var(--ink); }
+  .foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .foot button { font-size: 12px; }
+  .foot span { margin-left: auto; font-size: 10px; color: var(--muted); align-self: center; }
+  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 8px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 16px);
+    max-width: 90vw; padding: 9px 14px; border-radius: 10px; font-size: 12.5px;
+    background: var(--ink); color: var(--bg); opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* Небольшая оболочка над vault.js: локальное хранилище и уведомления. */
+window.MB = {
+  store: {
+    get(key, fallback) {
+      try {
+        const raw = localStorage.getItem('mb:' + key);
+        return raw === null ? fallback : JSON.parse(raw);
+      } catch (error) { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem('mb:' + key, JSON.stringify(value)); return true; }
+      catch (error) { return false; }
+    },
+    del(key) {
+      try { localStorage.removeItem('mb:' + key); } catch (error) { /* пусто */ }
+    }
+  }
+};
+</script>
+<script src="./vault.js"></script>
+<script>
+(function () {
+  'use strict';
+  const vault = window.MB.vault;
+  const app = document.getElementById('app');
+  const toastNode = document.getElementById('toast');
+  let query = '';
+  let editing = '';
+  let notice = '';
+  const gen = { length: 18, upper: true, digits: true, symbols: true, value: '' };
+
+  const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const host = (url) => {
+    const value = String(url || '').trim();
+    if (!value) return '';
+    try { return new URL(/^[a-z]+:\/\//i.test(value) ? value : 'https://' + value).host.replace(/^www\./, ''); }
+    catch (error) { return value; }
+  };
+  const toUrl = (url) => {
+    const value = String(url || '').trim();
+    return !value || /^[a-z]+:\/\//i.test(value) ? value : 'https://' + value;
+  };
+  const toast = (text) => {
+    toastNode.textContent = text;
+    toastNode.classList.add('show');
+    clearTimeout(toastNode.timer);
+    toastNode.timer = setTimeout(() => toastNode.classList.remove('show'), 2200);
+  };
+  const copy = async (value, label) => {
+    const text = String(value || '');
+    if (!text) { toast('Нечего копировать'); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(label + ' скопирован');
+    } catch (error) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      try { document.execCommand('copy'); toast(label + ' скопирован'); }
+      catch (e) { toast('Скопируйте вручную: ' + text); }
+      area.remove();
+    }
+  };
+  const health = (list) => {
+    const weak = list.filter((entry) => entry.password && vault.strength(entry.password).score <= 1).length;
+    const counts = new Map();
+    list.forEach((entry) => { if (entry.password) counts.set(entry.password, (counts.get(entry.password) || 0) + 1); });
+    const reused = list.filter((entry) => entry.password && counts.get(entry.password) > 1).length;
+    return { weak, reused };
+  };
+
+  function hero(mark, title, text) {
+    return '<div class="hero"><span class="mark">' + mark + '</span><h1>' + esc(title) + '</h1><small>' + esc(text) + '</small></div>';
+  }
+
+  function renderSetup() {
+    app.innerHTML = hero('🔐', 'Менеджер паролей', 'Логины и пароли хранятся только на этом устройстве и зашифрованы') +
+      '<div class="card">' +
+      '<label class="field">Мастер-пароль<input type="password" id="newPass" autocomplete="new-password" placeholder="Минимум 6 символов"></label>' +
+      '<label class="field">Повторите пароль<input type="password" id="newPass2" autocomplete="new-password"></label>' +
+      '<p class="note" id="note">Мастер-пароль не сохраняется: без него хранилище не открыть.</p>' +
+      '<button class="primary" id="create" style="margin-top:10px">Создать хранилище</button></div>' +
+      '<p class="note" style="text-align:center;text-transform:uppercase;letter-spacing:.04em;font-size:10px">AES-256-GCM · PBKDF2 · 120 000 итераций</p>';
+    const pass = document.getElementById('newPass');
+    const pass2 = document.getElementById('newPass2');
+    const note = document.getElementById('note');
+    const create = async () => {
+      if (pass.value.length < 6) { note.textContent = 'Минимум 6 символов'; note.className = 'note error'; return; }
+      if (pass.value !== pass2.value) { note.textContent = 'Пароли не совпадают'; note.className = 'note error'; return; }
+      try {
+        await vault.create(pass.value);
+        toast('Хранилище создано');
+        render();
+      } catch (error) {
+        note.textContent = 'Не удалось создать: нужен WebCrypto в WebView';
+        note.className = 'note error';
+      }
+    };
+    document.getElementById('create').addEventListener('click', create);
+    [pass, pass2].forEach((input) => input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); create(); }
+    }));
+    pass.focus();
+  }
+
+  function renderLock() {
+    app.innerHTML = hero('🔒', 'Пароли под замком', 'Введите мастер-пароль, чтобы открыть записи') +
+      '<div class="card"><label class="field">Мастер-пароль<input type="password" id="pass" autocomplete="current-password" placeholder="••••••••"></label>' +
+      '<p class="note" id="note">Автоблокировка — через 5 минут бездействия.</p>' +
+      '<button class="primary" id="open" style="margin-top:10px">Открыть</button></div>' +
+      '<details><summary>Забыли мастер-пароль?</summary><p class="note">Восстановить записи нельзя. Можно только удалить хранилище и начать заново.</p>' +
+      '<button class="danger" id="reset">Сбросить хранилище</button></details>';
+    const input = document.getElementById('pass');
+    const note = document.getElementById('note');
+    const open = async () => {
+      if (!input.value) { input.focus(); return; }
+      try {
+        await vault.unlock(input.value);
+        input.value = '';
+        toast('Хранилище открыто');
+        render();
+      } catch (error) {
+        note.textContent = 'Неверный мастер-пароль';
+        note.className = 'note error';
+        input.select();
+        if (navigator.vibrate) navigator.vibrate(30);
+      }
+    };
+    document.getElementById('open').addEventListener('click', open);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); open(); }
+    });
+    document.getElementById('reset').addEventListener('click', async () => {
+      if (!confirm('Удалить хранилище и все записи?')) return;
+      await vault.reset();
+      toast('Хранилище удалено');
+      render();
+    });
+    input.focus();
+  }
+
+  function formMarkup(entry) {
+    const row = entry || { title: '', url: '', login: '', password: '', note: '', tags: '' };
+    return '<form class="form" id="entryForm">' +
+      '<div class="form__head"><b>' + (entry ? 'Изменить запись' : 'Новая запись') + '</b><button type="button" id="cancelForm">✕</button></div>' +
+      '<label class="field">Название<input name="title" maxlength="80" required value="' + esc(row.title) + '" placeholder="Например, Почта"></label>' +
+      '<label class="field">Сайт<input name="url" inputmode="url" value="' + esc(row.url) + '" placeholder="example.com"></label>' +
+      '<label class="field">Логин<input name="login" autocapitalize="off" value="' + esc(row.login) + '"></label>' +
+      '<label class="field">Пароль<span class="form__row"><input name="password" type="password" id="passInput" value="' + esc(row.password) + '">' +
+      '<button type="button" id="reveal">Показать</button></span><span class="meter"><i id="meter"></i></span></label>' +
+      '<label class="field">Заметка<textarea name="note" rows="2">' + esc(row.note) + '</textarea></label>' +
+      '<label class="field">Метки<input name="tags" maxlength="120" value="' + esc(row.tags) + '" placeholder="работа, банк"></label>' +
+      '<div class="actions"><button type="button" id="cancelForm2">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>';
+  }
+
+  function renderMain() {
+    const all = vault.entries();
+    const stats = health(all);
+    const needle = query.trim().toLowerCase();
+    const list = needle
+      ? all.filter((entry) => (entry.title + ' ' + entry.url + ' ' + entry.login + ' ' + entry.tags + ' ' + entry.note).toLowerCase().includes(needle))
+      : all;
+    const entry = editing && editing !== 'new' ? all.find((row) => row.id === editing) : null;
+
+    app.innerHTML = '<div class="head"><h1 class="grow">Пароли</h1><button id="lock">🔒</button></div>' +
+      '<div class="stats"><span><b>' + all.length + '</b> записей</span><span class="' + (stats.weak ? 'warn' : '') + '">слабых: ' + stats.weak + '</span><span class="' + (stats.reused ? 'warn' : '') + '">повторов: ' + stats.reused + '</span></div>' +
+      '<div class="tools"><input type="search" id="search" placeholder="Поиск" value="' + esc(query) + '"><button id="add">+</button></div>' +
+      (editing ? formMarkup(entry) : '') +
+      '<div id="list">' + (list.length ? list.map((row) => {
+        const level = vault.strength(row.password);
+        return '<div class="row" data-id="' + esc(row.id) + '"><span class="mark">' + esc((row.title || host(row.url) || '?').charAt(0).toUpperCase()) + '</span>' +
+          '<span class="main"><b>' + esc(row.title) + '</b><small>' + esc([row.login, host(row.url), row.tags].filter(Boolean).join(' · ') || 'без сайта и логина') + '</small></span>' +
+          '<span class="dot s' + level.score + '" title="' + esc(level.label) + '"></span>' +
+          '<span class="acts"><button data-copy-login>Логин</button><button data-copy-pass>Пароль</button><button data-edit>✎</button><button data-del>✕</button></span></div>';
+      }).join('') : '<p class="empty">' + (needle ? 'Ничего не найдено.' : 'Пока пусто. Нажмите «+».') + '</p>') + '</div>' +
+      '<details' + (editing ? ' open' : '') + '><summary>Генератор паролей</summary>' +
+      '<div class="gen-out"><code id="genOut">' + esc(gen.value || '—') + '</code><button id="genRefresh">↻</button><button id="genCopy">Копировать</button></div>' +
+      '<div class="gen-row"><span>Длина</span><input type="range" min="8" max="48" value="' + gen.length + '" id="genLen"><output>' + gen.length + '</output></div>' +
+      '<div class="checks"><label><input type="checkbox" id="genUpper"' + (gen.upper ? ' checked' : '') + '> A–Z</label>' +
+      '<label><input type="checkbox" id="genDigits"' + (gen.digits ? ' checked' : '') + '> 0–9</label>' +
+      '<label><input type="checkbox" id="genSymbols"' + (gen.symbols ? ' checked' : '') + '> !@#</label></div>' +
+      '<button id="genUse" style="width:100%">Подставить в запись</button></details>' +
+      '<div class="foot"><button id="export">Экспорт</button><button id="importBtn">Импорт</button><span>AES-256-GCM</span></div>' +
+      '<input type="file" id="file" accept="application/json,.json" hidden>';
+
+    const search = document.getElementById('search');
+    search.addEventListener('input', () => {
+      query = search.value;
+      render();
+      const next = document.getElementById('search');
+      if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+    });
+
+    document.getElementById('lock').addEventListener('click', () => {
+      vault.lock();
+      toast('Заблокировано');
+      render();
+    });
+    document.getElementById('add').addEventListener('click', () => {
+      editing = 'new';
+      render();
+      document.querySelector('[name="title"]')?.focus();
+    });
+
+    if (editing) {
+      const form = document.getElementById('entryForm');
+      const passInput = document.getElementById('passInput');
+      const meter = document.getElementById('meter');
+      const paintMeter = () => {
+        const level = vault.strength(passInput.value);
+        meter.style.width = level.percent + '%';
+        meter.style.background = ['var(--red)', 'var(--amber)', 'var(--green)', 'var(--green)'][level.score];
+      };
+      paintMeter();
+      passInput.addEventListener('input', paintMeter);
+      document.getElementById('reveal').addEventListener('click', (event) => {
+        const hidden = passInput.type === 'password';
+        passInput.type = hidden ? 'text' : 'password';
+        event.currentTarget.textContent = hidden ? 'Скрыть' : 'Показать';
+      });
+      const cancel = () => { editing = ''; render(); };
+      document.getElementById('cancelForm').addEventListener('click', cancel);
+      document.getElementById('cancelForm2').addEventListener('click', cancel);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(form).entries());
+        data.url = toUrl(data.url);
+        data.title = String(data.title || '').trim() || host(data.url) || 'Без названия';
+        if (!data.password) { toast('Введите пароль'); passInput.focus(); return; }
+        try {
+          if (editing === 'new') await vault.add(data);
+          else await vault.update(editing, data);
+          editing = '';
+          toast('Запись сохранена');
+          render();
+        } catch (error) { toast('Не удалось сохранить'); }
+      });
+    }
+
+    document.querySelectorAll('[data-id]').forEach((row) => {
+      const entryRow = all.find((item) => item.id === row.dataset.id);
+      if (!entryRow) return;
+      row.querySelector('[data-copy-login]').addEventListener('click', () => copy(entryRow.login, 'Логин'));
+      row.querySelector('[data-copy-pass]').addEventListener('click', () => copy(entryRow.password, 'Пароль'));
+      row.querySelector('[data-edit]').addEventListener('click', () => { editing = entryRow.id; render(); });
+      row.querySelector('[data-del]').addEventListener('click', async () => {
+        if (!confirm('Удалить «' + entryRow.title + '»?')) return;
+        await vault.remove(entryRow.id);
+        if (editing === entryRow.id) editing = '';
+        toast('Запись удалена');
+        render();
+      });
+    });
+
+    const out = document.getElementById('genOut');
+    const refresh = () => {
+      gen.value = vault.generate(gen);
+      out.textContent = gen.value;
+    };
+    if (!gen.value) refresh();
+    document.getElementById('genRefresh').addEventListener('click', refresh);
+    document.getElementById('genCopy').addEventListener('click', () => copy(gen.value, 'Пароль'));
+    document.getElementById('genLen').addEventListener('input', (event) => {
+      gen.length = Number(event.target.value) || 18;
+      event.target.nextElementSibling.textContent = gen.length;
+      refresh();
+    });
+    [['genUpper', 'upper'], ['genDigits', 'digits'], ['genSymbols', 'symbols']].forEach(([id, key]) => {
+      document.getElementById(id).addEventListener('change', (event) => {
+        gen[key] = event.target.checked;
+        if (!gen.upper && !gen.digits && !gen.symbols) { gen.upper = true; document.getElementById('genUpper').checked = true; }
+        refresh();
+      });
+    });
+    document.getElementById('genUse').addEventListener('click', () => {
+      const target = document.getElementById('passInput');
+      if (!target) { copy(gen.value, 'Пароль'); return; }
+      target.value = gen.value;
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+      toast('Пароль подставлен');
+    });
+
+    document.getElementById('export').addEventListener('click', () => {
+      const data = vault.exportPayload();
+      if (!data) return;
+      const blob = new Blob([data], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'metrobrowser-passwords-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+      toast('Зашифрованная копия сохранена');
+    });
+
+    const file = document.getElementById('file');
+    document.getElementById('importBtn').addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const chosen = file.files && file.files[0];
+      if (!chosen) return;
+      const text = await chosen.text();
+      const password = prompt('Мастер-пароль файла');
+      if (!password) return;
+      try {
+        const added = await vault.importPayload(text, password);
+        toast(added ? 'Импортировано: ' + added : 'Новых записей нет');
+        render();
+      } catch (error) { toast('Не удалось расшифровать файл'); }
+    });
+  }
+
+  function render() {
+    if (!vault.exists()) { renderSetup(); return; }
+    if (!vault.isUnlocked()) { renderLock(); return; }
+    renderMain();
+    clearTimeout(render.timer);
+    render.timer = setTimeout(() => {
+      vault.lock();
+      if (vault.exists() && !vault.isUnlocked()) { render(); toast('Заблокировано через 5 минут'); }
+    }, 5 * 60 * 1000);
+    document.addEventListener('pointerdown', () => {
+      clearTimeout(render.timer);
+      render.timer = setTimeout(() => {
+        vault.lock();
+        if (vault.exists() && !vault.isUnlocked()) { render(); toast('Заблокировано через 5 минут'); }
+      }, 5 * 60 * 1000);
+    }, { once: true });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

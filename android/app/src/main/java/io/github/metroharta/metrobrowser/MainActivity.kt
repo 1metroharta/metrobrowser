@@ -2423,15 +2423,21 @@ class MainActivity : Activity() {
                 },
             )
         }
-        lastRow.add(tile(R.drawable.ic_more, "О браузере", R.color.ink) { dialog.dismiss(); showAbout() })
+        lastRow.add(tile(R.drawable.ic_key, "Пароли", R.color.violet) {
+            dialog.dismiss()
+            createTab("file:///android_asset/vault.html")
+        })
         tileRow(lastRow)
 
+        /* Версия в подвале открывает «О браузере»: плитка освобождена
+           под менеджер паролей. */
         root.addView(TextView(this).apply {
-            text = "Metrobrowser · MetroSearch · данные остаются на устройстве"
+            text = "Metrobrowser $appVersion · MetroSearch · данные остаются на устройстве"
             textSize = 9.5f
             gravity = Gravity.CENTER
             setTextColor(getColor(R.color.muted))
             setPadding(0, dp(14), 0, 0)
+            setOnClickListener { dialog.dismiss(); showAbout() }
         })
 
         val scroll = ScrollView(this)

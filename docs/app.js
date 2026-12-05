@@ -66,7 +66,7 @@ if (linuxButton) {
 const linuxCard = document.querySelector('.dl[data-platform="linux"]');
 if (linuxCard && platform === 'linux') {
   const size = linuxCard.querySelector('.dl__size');
-  if (size) size.textContent = `AppImage · ${linuxArch === 'arm64' ? 'arm64' : 'x86_64'} определён автоматически · версия B1.5.2.1 · без установки`;
+  if (size) size.textContent = `AppImage · ${linuxArch === 'arm64' ? 'arm64' : 'x86_64'} определён автоматически · версия B1.5.2.2 · без установки`;
 }
 
 /* ── iPhone: установка как приложения ────────────────────── */
@@ -376,20 +376,29 @@ function showAdminPanel(unlocked) {
 if (adminTrigger) {
   let taps = 0;
   let resetTimer = 0;
-  adminTrigger.addEventListener('click', () => {
+  adminTrigger.addEventListener('click', (event) => {
+    event.preventDefault();
     taps += 1;
     adminTrigger.classList.remove('is-tapped');
     void adminTrigger.offsetWidth;
     adminTrigger.classList.add('is-tapped');
+    adminTrigger.setAttribute('aria-label', `Служебный доступ: ${taps} из 10`);
     clearTimeout(resetTimer);
-    resetTimer = setTimeout(() => { taps = 0; }, 1400);
+    /* Пауза длиннее, чем раньше: на телефоне десять быстрых тапов
+       физически не уложить в 1,4 секунды. */
+    resetTimer = setTimeout(() => {
+      taps = 0;
+      adminTrigger.setAttribute('aria-label', 'Служебный доступ');
+    }, 3000);
     if (taps >= 10) {
       taps = 0;
+      adminTrigger.setAttribute('aria-label', 'Служебный доступ');
       syncAdminSession();
       showAdminPanel(sessionStorage.getItem(ADMIN_KEY) === '1');
     }
   });
 }
+
 
 function syncAdminSession() {
   if (!adminForm || !adminPanel) return;

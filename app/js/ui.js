@@ -276,10 +276,8 @@
     ui.syncTranslateState();
 
     try {
-      const response = await fetch(`https://r.jina.ai/${tab.url}`, { headers: { 'x-respond-with': 'text' } });
-      if (!response.ok) throw new Error(`http ${response.status}`);
-      const raw = await response.text();
-      const blocks = readerBlocks(raw);
+      const readable = await MB.fetchReadable(tab.url);
+      const blocks = readerBlocks(readable.markdown);
       if (!blocks.length) throw new Error('empty');
       reader = { tab, blocks, showOriginal: false };
       paintReader();
@@ -425,6 +423,9 @@
     floatingMenu(anchor, [
       { act: 'duplicate', label: 'Дублировать вкладку', run: () => MB.duplicateTab(tab.id) },
       { act: 'copy', label: 'Копировать адрес', run: () => MB.copyAddress(tab.id) },
+      ...(tab.url
+        ? [{ act: 'copylink', label: 'Копировать название и ссылку', run: () => copyText(`${tab.title || ''}\n${tab.url}`, 'Название и ссылка') }]
+        : []),
       { act: 'reload', label: 'Обновить', run: () => tab.view?.reload() },
       ...(foreign
         ? [{ act: 'translate', label: tab.translated ? 'Показать оригинал' : 'Перевести на русский', run: () => { MB.selectTab(tab.id); MB.toggleTranslate(); } }]
@@ -691,6 +692,10 @@
   ui.renderTabCards = () => {
     if (!el.tabCards) return;
     el.tabCards.innerHTML = '';
+    const query = String(ui.tabQuery || '').trim().toLowerCase();
+    const match = (tab) =>
+      !query || `${tab.title || ''} ${tab.url || ''}`.toLowerCase().includes(query);
+    let painted = 0;
     const inGroup = new Set();
     MB.groups.forEach((group) => group.tabs.forEach((id) => inGroup.add(id)));
 
@@ -739,24 +744,47 @@
       el.tabCards.append(bar);
       for (const id of expanded.tabs) {
         const tab = MB.tabs.get(id);
-        if (tab) el.tabCards.append(tabTile(tab));
+        if (tab && match(tab)) {
+          el.tabCards.append(tabTile(tab));
+          painted += 1;
+        }
       }
+      if (!painted) el.tabCards.insertAdjacentHTML('beforeend', '<p class="dockEmpty">В этой группе ничего не найдено.</p>');
       return;
     }
 
     for (const tab of MB.tabs.values()) {
-      if (inGroup.has(tab.id)) continue;
+      if (inGroup.has(tab.id) || !match(tab)) continue;
       el.tabCards.append(tabTile(tab));
+      painted += 1;
     }
 
     for (const group of MB.groups) {
+      if (query) {
+        const named = group.name.toLowerCase().includes(query);
+        const inside = group.tabs.some((id) => {
+          const tab = MB.tabs.get(id);
+          return tab && match(tab);
+        });
+        if (!named && !inside) continue;
+      }
       el.tabCards.append(groupTile(group));
+      painted += 1;
+    }
+
+    if (!painted) {
+      el.tabCards.insertAdjacentHTML('beforeend', '<p class="dockEmpty">Ничего не найдено. Попробуйте другое слово.</p>');
     }
   };
+
+  ui.tabQuery = '';
 
   ui.openTabs = () => {
     if (!el.tabspane) return;
     ui.expandedGroup = null;
+    ui.tabQuery = '';
+    const search = document.getElementById('tabSearch');
+    if (search) search.value = '';
     el.tabspane.hidden = false;
     ui.renderTabCards();
   };
@@ -802,6 +830,7 @@
   let currentPanel = null;
 
   const PANEL_TITLES = {
+    passwords: 'Менеджер паролей',
     notes: 'Заметки',
     bookmarks: 'Избранное',
     history: 'Журнал',
@@ -831,7 +860,8 @@
 
   const renderPanel = (name) => {
     if (!el.panelBody) return;
-    if (name === 'notes') renderNotes();
+    if (name === 'passwords') renderVault();
+    else if (name === 'notes') renderNotes();
     else if (name === 'bookmarks') renderBookmarks();
     else if (name === 'history') renderHistory();
     else if (name === 'downloads') renderDownloads();
@@ -1041,6 +1071,7 @@
         <button class="setRow" type="button" data-open-panel="bookmarks"><span class="setRow__label"><b>Избранное</b><small>сохранённые страницы</small></span><span class="setRow__value">${MB.bookmarks.length}</span></button>
         <button class="setRow" type="button" data-open-panel="history"><span class="setRow__label"><b>Журнал</b><small>посещённые страницы</small></span><span class="setRow__value">${MB.history.length}</span></button>
         <button class="setRow" type="button" data-open-panel="downloads"><span class="setRow__label"><b>Загрузки</b><small>файлы и их прогресс</small></span><span class="setRow__value">${MB.downloads.length}</span></button>
+        <button class="setRow" type="button" data-open-panel="passwords"><span class="setRow__label"><b>Менеджер паролей</b><small>зашифрованные логины и пароли</small></span><span class="setRow__value">›</span></button>
         <button class="setRow" type="button" data-open-panel="clear"><span class="setRow__label"><b>Удалить данные</b><small>за час, сутки, неделю или всё время</small></span><span class="setRow__value">›</span></button>
       </div>
       <div class="settingsGroup">
@@ -1080,6 +1111,451 @@
         return;
       }
       setHome(url);
+    });
+  };
+
+  /* ── Менеджер паролей ─────────────────────────────────── */
+
+  const vaultTool = () => MB.vault;
+  let vaultQuery = '';
+  let vaultEditing = '';
+  let vaultLockTimer = 0;
+  const vaultGen = { length: 18, upper: true, digits: true, symbols: true, value: '' };
+
+  const armVaultLock = () => {
+    clearTimeout(vaultLockTimer);
+    if (!vaultTool()?.isUnlocked?.()) return;
+    vaultLockTimer = setTimeout(() => {
+      vaultTool().lock();
+      if (currentPanel === 'passwords') renderPanel('passwords');
+      MB.toast('Менеджер паролей заблокирован');
+    }, 5 * 60 * 1000);
+  };
+
+  const copyText = async (value, label) => {
+    const text = String(value == null ? '' : value);
+    if (!text) {
+      MB.toast('Нечего копировать');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      MB.toast(`${label || 'Текст'} скопирован`);
+    } catch {
+      MB.toast('Буфер обмена недоступен — скопируйте вручную');
+    }
+  };
+
+  const vaultHost = (url) => {
+    const value = String(url || '').trim();
+    if (!value) return '';
+    try {
+      return new URL(/^[a-z]+:\/\//i.test(value) ? value : `https://${value}`).host.replace(/^www\./, '');
+    } catch {
+      return value;
+    }
+  };
+
+  const vaultUrl = (url) => {
+    const value = String(url || '').trim();
+    if (!value) return '';
+    return /^[a-z]+:\/\//i.test(value) ? value : `https://${value}`;
+  };
+
+  const vaultInitial = (entry) => (entry.title || vaultHost(entry.url) || '?').trim().charAt(0).toUpperCase();
+
+  const vaultHealth = (list) => {
+    const weak = list.filter((entry) => entry.password && vaultTool().strength(entry.password).score <= 1).length;
+    const counts = new Map();
+    for (const entry of list) if (entry.password) counts.set(entry.password, (counts.get(entry.password) || 0) + 1);
+    const reused = list.filter((entry) => entry.password && counts.get(entry.password) > 1).length;
+    return { weak, reused };
+  };
+
+  const renderVaultSetup = () => {
+    el.panelBody.innerHTML = `
+      <div class="vaultHero">
+        <span class="vaultHero__mark">🔐</span>
+        <b>Менеджер паролей</b>
+        <small>Логины и пароли лежат только на этом устройстве — в зашифрованном виде</small>
+      </div>
+      <div class="vaultCard">
+        <label class="vaultField"><span>Мастер-пароль</span><input type="password" data-vault-new autocomplete="new-password" placeholder="Минимум 6 символов"></label>
+        <label class="vaultField"><span>Повторите пароль</span><input type="password" data-vault-new2 autocomplete="new-password" placeholder="Ещё раз"></label>
+        <p class="vaultNote" data-vault-note>Мастер-пароль не сохраняется: без него хранилище не открыть.</p>
+        <button class="primaryBtn" type="button" data-vault-create>Создать хранилище</button>
+      </div>
+      <p class="vaultFootnote">AES-256-GCM · PBKDF2 · 120 000 итераций · без облака</p>`;
+
+    const pass = el.panelBody.querySelector('[data-vault-new]');
+    const pass2 = el.panelBody.querySelector('[data-vault-new2]');
+    const note = el.panelBody.querySelector('[data-vault-note]');
+    const button = el.panelBody.querySelector('[data-vault-create]');
+    const fail = (text) => {
+      note.textContent = text;
+      note.classList.add('is-error');
+    };
+    const submit = async () => {
+      const value = pass.value;
+      if (value.length < 6) {
+        fail('Мастер-пароль — минимум 6 символов');
+        pass.focus();
+        return;
+      }
+      if (value !== pass2.value) {
+        fail('Пароли не совпадают');
+        pass2.focus();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Создаём…';
+      try {
+        await vaultTool().create(value);
+        vaultEditing = '';
+        MB.toast('Хранилище паролей создано');
+        renderVault();
+      } catch {
+        fail('Не удалось создать хранилище: нужен https и современный браузер');
+        button.disabled = false;
+        button.textContent = 'Создать хранилище';
+      }
+    };
+    button?.addEventListener('click', submit);
+    [pass, pass2].forEach((input) =>
+      input?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          submit();
+        }
+      }),
+    );
+    pass?.focus();
+  };
+
+  const renderVaultLock = () => {
+    el.panelBody.innerHTML = `
+      <div class="vaultHero">
+        <span class="vaultHero__mark">🔒</span>
+        <b>Пароли под замком</b>
+        <small>Введите мастер-пароль, чтобы открыть записи</small>
+      </div>
+      <div class="vaultCard">
+        <label class="vaultField"><span>Мастер-пароль</span><input type="password" data-vault-unlock autocomplete="current-password" placeholder="••••••••"></label>
+        <p class="vaultNote" data-vault-note>Автоблокировка — через 5 минут бездействия.</p>
+        <button class="primaryBtn" type="button" data-vault-open>Открыть</button>
+      </div>
+      <details class="vaultDetails">
+        <summary>Забыли мастер-пароль?</summary>
+        <p>Хранилище зашифровано ключом из мастер-пароля, поэтому восстановить его нельзя. Можно только удалить записи и начать заново.</p>
+        <button class="dangerBtn" type="button" data-vault-reset>Сбросить хранилище</button>
+      </details>`;
+
+    const input = el.panelBody.querySelector('[data-vault-unlock]');
+    const note = el.panelBody.querySelector('[data-vault-note]');
+    const button = el.panelBody.querySelector('[data-vault-open]');
+    const open = async () => {
+      if (!input.value) {
+        input.focus();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Открываем…';
+      try {
+        await vaultTool().unlock(input.value);
+        input.value = '';
+        MB.toast('Хранилище открыто');
+        renderVault();
+      } catch {
+        note.textContent = 'Неверный мастер-пароль';
+        note.classList.add('is-error');
+        input.select();
+        if (navigator.vibrate) navigator.vibrate(30);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Открыть';
+      }
+    };
+    button?.addEventListener('click', open);
+    input?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        open();
+      }
+    });
+    el.panelBody.querySelector('[data-vault-reset]')?.addEventListener('click', async () => {
+      if (!window.confirm('Удалить хранилище и все записи? Отменить это будет нельзя.')) return;
+      await vaultTool().reset();
+      vaultEditing = '';
+      MB.toast('Хранилище удалено');
+      renderVault();
+    });
+    input?.focus();
+  };
+
+  const vaultRowMarkup = (entry) => {
+    const strength = vaultTool().strength(entry.password);
+    const sub = [entry.login, vaultHost(entry.url), entry.tags].filter(Boolean).join(' · ');
+    return `<div class="vaultRow" data-vault-id="${esc(entry.id)}">
+      <span class="vaultRow__mark">${esc(vaultInitial(entry))}</span>
+      <span class="vaultRow__main"><b>${esc(entry.title)}</b><small>${esc(sub || 'без сайта и логина')}</small></span>
+      <span class="vaultDot s${strength.score}" title="Пароль: ${esc(strength.label)}"></span>
+      <span class="vaultRow__acts">
+        <button type="button" data-vault-copy-login title="Копировать логин"${entry.login ? '' : ' disabled'}>Логин</button>
+        <button type="button" data-vault-copy-pass title="Копировать пароль">Пароль</button>
+        <button type="button" data-vault-open-site title="Открыть сайт"${entry.url ? '' : ' disabled'}>↗</button>
+        <button type="button" data-vault-edit title="Изменить">✎</button>
+        <button type="button" class="is-danger" data-vault-del title="Удалить">✕</button>
+      </span>
+    </div>`;
+  };
+
+  const vaultFormMarkup = (entry) => {
+    const row = entry || { title: '', url: '', login: '', password: '', note: '', tags: '' };
+    return `<form class="vaultForm" data-vault-form>
+      <div class="vaultForm__head"><b>${entry ? 'Изменить запись' : 'Новая запись'}</b><button type="button" data-vault-cancel aria-label="Отмена">✕</button></div>
+      <label class="vaultField"><span>Название</span><input name="title" maxlength="80" required placeholder="Например, Почта" value="${esc(row.title)}"></label>
+      <label class="vaultField"><span>Сайт</span><input name="url" inputmode="url" spellcheck="false" placeholder="example.com" value="${esc(row.url)}"></label>
+      <label class="vaultField"><span>Логин</span><input name="login" autocomplete="off" spellcheck="false" value="${esc(row.login)}"></label>
+      <label class="vaultField"><span>Пароль</span>
+        <span class="vaultField__row">
+          <input name="password" type="password" autocomplete="new-password" spellcheck="false" value="${esc(row.password)}">
+          <button type="button" data-vault-reveal>Показать</button>
+        </span>
+        <span class="vaultMeter" data-vault-meter></span>
+      </label>
+      <label class="vaultField"><span>Заметка</span><textarea name="note" rows="2" maxlength="2000">${esc(row.note)}</textarea></label>
+      <label class="vaultField"><span>Метки</span><input name="tags" maxlength="120" placeholder="работа, банк" value="${esc(row.tags)}"></label>
+      <div class="vaultForm__actions">
+        <button type="button" data-vault-cancel>Отмена</button>
+        <button type="submit" class="primaryBtn">Сохранить</button>
+      </div>
+    </form>`;
+  };
+
+  const renderVault = () => {
+    if (!el.panelBody) return;
+    if (!vaultTool()?.exists?.()) {
+      renderVaultSetup();
+      return;
+    }
+    if (!vaultTool().isUnlocked()) {
+      renderVaultLock();
+      return;
+    }
+    armVaultLock();
+
+    const all = vaultTool().entries();
+    const health = vaultHealth(all);
+    const needle = vaultQuery.trim().toLowerCase();
+    const list = needle
+      ? all.filter((entry) =>
+          `${entry.title} ${entry.url} ${entry.login} ${entry.tags} ${entry.note}`.toLowerCase().includes(needle),
+        )
+      : all;
+    const editing = vaultEditing && vaultEditing !== 'new' ? all.find((entry) => entry.id === vaultEditing) : null;
+    if (vaultEditing && vaultEditing !== 'new' && !editing) vaultEditing = '';
+
+    el.panelBody.innerHTML = `
+      <div class="vaultHead">
+        <span class="vaultStats">
+          <span><b>${all.length}</b> записей</span>
+          <span class="${health.weak ? 'is-warn' : ''}">слабых: ${health.weak}</span>
+          <span class="${health.reused ? 'is-warn' : ''}">повторов: ${health.reused}</span>
+        </span>
+        <button class="vaultLockBtn" type="button" data-vault-lock title="Заблокировать">🔒<span>Закрыть</span></button>
+      </div>
+      <div class="vaultTools">
+        <input class="vaultSearch" type="search" data-vault-search placeholder="Поиск по названию, сайту, логину" value="${esc(vaultQuery)}" autocomplete="off">
+        <button class="primaryBtn vaultAdd" type="button" data-vault-add>+ Запись</button>
+      </div>
+      ${vaultEditing ? vaultFormMarkup(editing) : ''}
+      <div class="vaultList">
+        ${list.map(vaultRowMarkup).join('') || `<p class="dockEmpty">${needle ? 'Ничего не найдено.' : 'Пока пусто. Нажмите «+ Запись» или сгенерируйте пароль ниже.'}</p>`}
+      </div>
+      <details class="vaultDetails vaultGen"${vaultEditing ? ' open' : ''}>
+        <summary>Генератор паролей</summary>
+        <div class="vaultGen__out">
+          <code data-vault-gen-out>${esc(vaultGen.value) || '—'}</code>
+          <button type="button" data-vault-gen-refresh title="Ещё вариант">↻</button>
+          <button type="button" data-vault-gen-copy>Копировать</button>
+        </div>
+        <label class="vaultGen__row"><span>Длина</span><input type="range" min="8" max="48" step="1" value="${vaultGen.length}" data-vault-gen-length><output data-vault-gen-length-out>${vaultGen.length}</output></label>
+        <div class="vaultGen__checks">
+          <label><input type="checkbox" data-vault-gen-upper${vaultGen.upper ? ' checked' : ''}> A–Z</label>
+          <label><input type="checkbox" data-vault-gen-digits${vaultGen.digits ? ' checked' : ''}> 0–9</label>
+          <label><input type="checkbox" data-vault-gen-symbols${vaultGen.symbols ? ' checked' : ''}> !@#</label>
+        </div>
+        <button type="button" class="secondaryBtn" data-vault-gen-use>Подставить в запись</button>
+      </details>
+      <div class="vaultFoot">
+        <button type="button" data-vault-export>Экспорт</button>
+        <button type="button" data-vault-import>Импорт</button>
+        <span class="vaultFoot__note">AES-256-GCM · только на устройстве</span>
+      </div>
+      <input type="file" accept="application/json,.json" data-vault-file hidden>`;
+
+    const search = el.panelBody.querySelector('[data-vault-search]');
+    search?.addEventListener('input', () => {
+      vaultQuery = search.value;
+      const position = search.selectionStart;
+      renderVault();
+      const next = el.panelBody.querySelector('[data-vault-search]');
+      if (next) {
+        next.focus();
+        next.setSelectionRange(position, position);
+      }
+    });
+
+    el.panelBody.querySelector('[data-vault-add]')?.addEventListener('click', () => {
+      vaultEditing = 'new';
+      renderVault();
+      el.panelBody.querySelector('[name="title"]')?.focus();
+    });
+
+    el.panelBody.querySelectorAll('[data-vault-lock]').forEach((button) =>
+      button.addEventListener('click', () => {
+        vaultTool().lock();
+        MB.toast('Менеджер паролей заблокирован');
+        renderVault();
+      }),
+    );
+
+    const formNode = el.panelBody.querySelector('[data-vault-form]');
+    if (formNode) {
+      const passInput = formNode.querySelector('[name="password"]');
+      const meter = formNode.querySelector('[data-vault-meter]');
+      const paintMeter = () => {
+        const strength = vaultTool().strength(passInput.value);
+        meter.dataset.score = String(strength.score);
+        meter.title = passInput.value ? `Надёжность: ${strength.label} · ${strength.percent}%` : '';
+      };
+      paintMeter();
+      passInput.addEventListener('input', paintMeter);
+      formNode.querySelector('[data-vault-reveal]')?.addEventListener('click', (event) => {
+        const hidden = passInput.type === 'password';
+        passInput.type = hidden ? 'text' : 'password';
+        event.currentTarget.textContent = hidden ? 'Скрыть' : 'Показать';
+      });
+      formNode.querySelectorAll('[data-vault-cancel]').forEach((button) =>
+        button.addEventListener('click', () => {
+          vaultEditing = '';
+          renderVault();
+        }),
+      );
+      formNode.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(formNode).entries());
+        data.url = vaultUrl(data.url);
+        data.title = String(data.title || '').trim() || vaultHost(data.url) || 'Без названия';
+        if (!data.password) {
+          MB.toast('Введите пароль');
+          passInput.focus();
+          return;
+        }
+        try {
+          if (vaultEditing === 'new') await vaultTool().add(data);
+          else await vaultTool().update(vaultEditing, data);
+          vaultEditing = '';
+          MB.toast('Запись сохранена');
+          renderVault();
+        } catch {
+          MB.toast('Не удалось сохранить запись');
+        }
+      });
+    }
+
+    el.panelBody.querySelectorAll('[data-vault-id]').forEach((node) => {
+      const id = node.dataset.vaultId;
+      const entry = all.find((row) => row.id === id);
+      if (!entry) return;
+      node.querySelector('[data-vault-copy-login]')?.addEventListener('click', () => copyText(entry.login, 'Логин'));
+      node.querySelector('[data-vault-copy-pass]')?.addEventListener('click', () => copyText(entry.password, 'Пароль'));
+      node.querySelector('[data-vault-open-site]')?.addEventListener('click', () => {
+        if (!entry.url) return;
+        ui.closePanel();
+        MB.navigate(entry.url);
+      });
+      node.querySelector('[data-vault-edit]')?.addEventListener('click', () => {
+        vaultEditing = id;
+        renderVault();
+      });
+      node.querySelector('[data-vault-del]')?.addEventListener('click', async () => {
+        if (!window.confirm(`Удалить запись «${entry.title}»?`)) return;
+        await vaultTool().remove(id);
+        if (vaultEditing === id) vaultEditing = '';
+        MB.toast('Запись удалена');
+        renderVault();
+      });
+    });
+
+    const genOut = el.panelBody.querySelector('[data-vault-gen-out]');
+    const refreshGen = () => {
+      vaultGen.value = vaultTool().generate(vaultGen);
+      if (genOut) genOut.textContent = vaultGen.value;
+    };
+    if (!vaultGen.value) refreshGen();
+    el.panelBody.querySelector('[data-vault-gen-refresh]')?.addEventListener('click', refreshGen);
+    el.panelBody.querySelector('[data-vault-gen-copy]')?.addEventListener('click', () => copyText(vaultGen.value, 'Пароль'));
+    el.panelBody.querySelector('[data-vault-gen-length]')?.addEventListener('input', (event) => {
+      vaultGen.length = Number(event.target.value) || 18;
+      const out = el.panelBody.querySelector('[data-vault-gen-length-out]');
+      if (out) out.textContent = String(vaultGen.length);
+      refreshGen();
+    });
+    [
+      ['data-vault-gen-upper', 'upper'],
+      ['data-vault-gen-digits', 'digits'],
+      ['data-vault-gen-symbols', 'symbols'],
+    ].forEach(([selector, key]) =>
+      el.panelBody.querySelector(`[${selector}]`)?.addEventListener('change', (event) => {
+        vaultGen[key] = event.target.checked;
+        if (!vaultGen.upper && !vaultGen.digits && !vaultGen.symbols) {
+          vaultGen.upper = true;
+          event.target.checked = true;
+        }
+        refreshGen();
+      }),
+    );
+    el.panelBody.querySelector('[data-vault-gen-use]')?.addEventListener('click', () => {
+      const target = el.panelBody.querySelector('[data-vault-form] [name="password"]');
+      if (!target) {
+        copyText(vaultGen.value, 'Пароль');
+        return;
+      }
+      target.value = vaultGen.value;
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+      MB.toast('Пароль подставлен');
+    });
+
+    el.panelBody.querySelector('[data-vault-export]')?.addEventListener('click', () => {
+      const data = vaultTool().exportPayload();
+      if (!data) return;
+      const blob = new Blob([data], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `metrobrowser-passwords-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+      MB.toast('Зашифрованная копия сохранена');
+    });
+
+    const fileInput = el.panelBody.querySelector('[data-vault-file]');
+    el.panelBody.querySelector('[data-vault-import]')?.addEventListener('click', () => fileInput?.click());
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const password = window.prompt('Мастер-пароль файла (от того хранилища, из которого сделан экспорт)');
+      if (!password) return;
+      try {
+        const added = await vaultTool().importPayload(text, password);
+        MB.toast(added ? `Импортировано записей: ${added}` : 'Новых записей нет');
+        renderVault();
+      } catch {
+        MB.toast('Не удалось расшифровать файл: другой мастер-пароль');
+      }
     });
   };
 
@@ -1354,6 +1830,7 @@
       ['Ctrl + H', 'журнал'],
       ['Ctrl + J', 'загрузки'],
       ['Ctrl + U', 'центр обновления'],
+      ['Ctrl + Shift + L', 'менеджер паролей'],
       ['Ctrl + + / −', 'масштаб страницы'],
       ['Alt + ← / →', 'назад и вперёд'],
     ];
@@ -1577,6 +2054,11 @@
       el.aboutDialog?.showModal();
       return;
     }
+    if (action === 'passwords') {
+      ui.closeMenu();
+      ui.openPanel('passwords');
+      return;
+    }
     if (action === 'theme') {
       ui.closeMenu();
       MB.settings.theme = MB.settings.theme === 'dark' ? 'light' : 'dark';
@@ -1695,6 +2177,10 @@
     });
     el.dockTabs?.addEventListener('click', ui.openTabs);
     document.getElementById('toolbarTabs')?.addEventListener('click', ui.openTabs);
+    document.getElementById('tabSearch')?.addEventListener('input', (event) => {
+      ui.tabQuery = event.target.value;
+      ui.renderTabCards();
+    });
     document.getElementById('toolbarMenu')?.addEventListener('click', () => ui.toggleMenu());
     el.tabChip?.addEventListener('click', ui.openTabs);
 
@@ -1954,6 +2440,11 @@
       if (mod && key === 'w') {
         event.preventDefault();
         if (MB.activeId()) MB.closeTab(MB.activeId());
+        return;
+      }
+      if (mod && event.shiftKey && key === 'l') {
+        event.preventDefault();
+        ui.openPanel('passwords');
         return;
       }
       if (mod && key === 'l') {
