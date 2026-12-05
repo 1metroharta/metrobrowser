@@ -1,8 +1,8 @@
 name: Пароль админки
 
-# Меняет только хеш служебного пароля и сбрасывает кэш сайта.
-# Сборки Android, iOS, Windows и Linux не запускаются — обновляется только
-# GitHub Pages. Хеш считается так:
+# Меняет только хеш служебного пароля и обновляет сайт на GitHub Pages.
+# Сборки Android, iOS, Windows и Linux не запускаются.
+# Хеш считается так:
 #   echo -n 'mbAdmin#v1:НОВЫЙ_ПАРОЛЬ' | sha256sum
 on:
   workflow_dispatch:
@@ -14,11 +14,19 @@ on:
 
 permissions:
   contents: write
-  actions: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   set-hash:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,9 +46,7 @@ jobs:
           sed -i -E "s/const CACHE = 'metrobrowser-site-[^']*';/const CACHE = 'metrobrowser-site-${STAMP}';/" docs/sw.js
           grep -n "app.js?v=" docs/index.html docs/sw.js
 
-      - name: Коммит и публикация сайта
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Коммит
         run: |
           set -euo pipefail
           git config user.name "metrobrowser-bot"
@@ -52,4 +58,17 @@ jobs:
           fi
           git commit -m "Служебный пароль обновлён (только сайт)"
           git push
-          gh workflow run pages.yml --ref main
+
+      - name: Настройка Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Упаковка сайта
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Публикация
+        id: deployment
+        uses: actions/deploy-pages@v4
