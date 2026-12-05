@@ -471,6 +471,7 @@
   MB.selectTab = (id, options) => {
     const tab = MB.tabs.get(id);
     if (!tab) return;
+    if (id === activeId && !(options && options.force)) return;
     const skipNavigate = options && options.skipNavigate;
     activeId = id;
     if (tab.suspended) MB.reviveTab(tab);
