@@ -1,8 +1,9 @@
 name: Распаковка архива
 
-# Достаточно загрузить в корень репозитория архив:
-#   metrobrowser.zip      — полные исходники (сайт + приложения);
-#   metrobrowser-site.zip — только папка docs (обновляет сайт на Pages).
+# Достаточно загрузить в корень репозитория любой архив:
+#   metrobrowser.zip              — полные исходники (сайт + приложения);
+#   metrobrowser-site.zip         — только папка docs (обновляет сайт на Pages);
+#   metrobrowser-B1.5.3.2.zip     — тоже подойдёт: берётся самый свежий *.zip.
 # Или части: metrobrowser-part00, metrobrowser-part01, ... (по 24 МБ).
 # Workflow объединит части, распакует архив, закоммитит изменения и запустит
 # только те сборки, которых эти изменения коснулись.
@@ -25,16 +26,24 @@ jobs:
       - name: Объединение и распаковка
         run: |
           set -euo pipefail
-          # Если есть части, объединяем их
+          ZIP=""
+
+          # 1. Части архива имеют приоритет.
           if ls metrobrowser-part* 1>/dev/null 2>&1; then
             echo "Объединяю части архива..."
             cat metrobrowser-part* > metrobrowser-full.zip
             ZIP=metrobrowser-full.zip
+          # 2. Точные имена, которые использовались раньше.
           elif [ -f metrobrowser.zip ]; then
             ZIP=metrobrowser.zip
           elif [ -f metrobrowser-site.zip ]; then
             ZIP=metrobrowser-site.zip
+          # 3. Любой другой zip в корне: например metrobrowser-B1.5.3.2.zip.
           else
+            ZIP=$(ls -t *.zip 2>/dev/null | head -n1 || true)
+          fi
+
+          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
             echo "Архива нет — распаковывать нечего"
             exit 0
           fi
@@ -42,10 +51,16 @@ jobs:
           echo "Распаковываю $ZIP"
           rm -rf "$RUNNER_TEMP/repo-git"
           mv .git "$RUNNER_TEMP/repo-git"
-          unzip -o "$ZIP" -d . -x '.github/*' || true
+          if ! unzip -o "$ZIP" -d . -x '.github/*'; then
+            echo "Не удалось распаковать $ZIP"
+            mv "$RUNNER_TEMP/repo-git" .git
+            exit 1
+          fi
           rm -rf .git .ref .logs artifacts
           mv "$RUNNER_TEMP/repo-git" .git
-          rm -f metrobrowser.zip metrobrowser-site.zip metrobrowser-full.zip metrobrowser.apk metrobrowser-part*
+          # Удаляем использованный архив и старые имена, чтобы они не мешали.
+          rm -f "$ZIP" metrobrowser.zip metrobrowser-site.zip metrobrowser-full.zip metrobrowser.apk metrobrowser-part*
+          echo "Содержимое корня после распаковки:"
           ls -1
 
       - name: Коммит исходников и выбор сборок
