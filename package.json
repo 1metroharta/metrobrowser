@@ -1,6 +1,6 @@
 {
   "name": "metrobrowser",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "private": true,
   "description": "Metrobrowser — браузер проекта Metro с поиском MetroSearch",
   "author": "1metroharta",
@@ -40,11 +40,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -63,7 +67,9 @@
     "linux": {
       "icon": "build/icon.png",
       "category": "Network",
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "artifactName": "Metrobrowser-Linux-${version}-${arch}.${ext}"
     }
   }

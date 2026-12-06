@@ -488,8 +488,13 @@ final class BrowserViewController: UIViewController {
     }
 
     private func showUpdateCenter() {
-        let rawVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.3.2"
-        let current = rawVersion == "1.5.3.2" ? "B1.5.3.2" : rawVersion
+        let rawVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.3.4"
+        let current: String
+        switch rawVersion {
+        case "1.5.3.4": current = "B1.5.3.4"
+        case "1.5.3.2": current = "B1.5.3.2"
+        default: current = rawVersion
+        }
         guard let url = URL(string: "https://raw.githubusercontent.com/1metroharta/metrobrowser/main/docs/version.json?t=\(Int(Date().timeIntervalSince1970 / 60))") else { return }
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             var latest: String?
@@ -643,7 +648,7 @@ final class BrowserViewController: UIViewController {
             CornerMenu.Item(title: "Поделиться", glyph: "↗") { [weak self] in self?.sharePage() },
             CornerMenu.Item(title: "О браузере", glyph: "i") { [weak self] in self?.showAbout() },
         ]
-        present(CornerMenu(items: items, version: "B1.5.3.2"), animated: true)
+        present(CornerMenu(items: items, version: "B1.5.3.4"), animated: true)
     }
 
     @objc private func tabsTapped() {

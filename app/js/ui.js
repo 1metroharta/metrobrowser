@@ -410,6 +410,7 @@
   };
 
   ui.closeFloating = () => document.querySelectorAll('.floatMenu').forEach((node) => node.remove());
+  ui.floatingMenu = floatingMenu;
 
   document.addEventListener('click', (event) => {
     if (!event.target.closest('.floatMenu') && !event.target.closest('[data-tab-id]') && !event.target.closest('.tabTile')) {
@@ -1588,30 +1589,142 @@
     });
   };
 
+  const AI_ACTIONS = [
+    ['improve', 'Улучшить текст'],
+    ['fix', 'Исправить ошибки'],
+    ['shorten', 'Сократить'],
+    ['official', 'Официальный стиль'],
+    ['friendly', 'Дружелюбнее'],
+    ['continue', 'Продолжить'],
+  ];
+
   const renderMetroAI = () => {
     el.panelBody.innerHTML = `
-      <div class="aboutHero">
-        <b>Metro AI</b>
-        <span>Помощник для текста: исправление, переписывание, сочинение. Работает на устройстве (Android — через системное выделение текста).</span>
+      <div class="aiHero">
+        <span class="aiHero__icon" aria-hidden="true">✦</span>
+        <div class="aiHero__text">
+          <b>Metro AI</b>
+          <small>Настоящая нейросеть: переписывает весь текст и думает над заданием, а не добавляет смайлик в начало.</small>
+        </div>
       </div>
-      <label class="sheet__text">Вставьте или напишите текст:</label>
-      <textarea data-ai-input rows="6" style="width:100%;border-radius:14px;padding:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)"></textarea>
-      <div class="vaultTools" style="margin-top:8px">
-        <button class="primaryBtn" data-ai-fix>Исправить ошибки</button>
-        <button class="secondaryBtn" data-ai-rewrite>Сделать интереснее</button>
-        <button class="secondaryBtn" data-ai-short>Сократить</button>
+      <p class="aiLabel">Что сделать с текстом</p>
+      <div class="aiChips" role="group" aria-label="Действия Metro AI">
+        ${AI_ACTIONS.map(([key, label]) => `<button type="button" class="aiChip" data-ai-task="${key}">${label}</button>`).join('')}
       </div>
-      <div class="sheet__text" style="margin-top:10px" data-ai-out></div>`;
+      <label class="aiField">
+        <span class="aiLabel">Ваш текст</span>
+        <textarea data-ai-input rows="7" placeholder="Вставьте или напишите текст — Metro AI перепишет его целиком"></textarea>
+      </label>
+      <div class="aiCustom">
+        <input type="text" data-ai-instruction placeholder="Своё задание: «переведи на английский», «сделай заголовок»…">
+        <button type="button" class="secondaryBtn" data-ai-custom>Выполнить</button>
+      </div>
+      <div class="aiOut" data-ai-out hidden>
+        <div class="aiOut__head">
+          <b>Ответ Metro AI</b>
+          <small data-ai-status></small>
+        </div>
+        <div class="aiOut__text" data-ai-text></div>
+        <div class="aiOut__tools">
+          <button type="button" class="primaryBtn" data-ai-apply>Заменить</button>
+          <button type="button" class="secondaryBtn" data-ai-copy>Копировать</button>
+          <button type="button" class="secondaryBtn" data-ai-retry>Ещё вариант</button>
+        </div>
+      </div>
+      <p class="aiNote">Текст отправляется в нейросеть по защищённому соединению. Не вставляйте пароли и коды подтверждения.</p>`;
+
     const input = el.panelBody.querySelector('[data-ai-input]');
+    const instruction = el.panelBody.querySelector('[data-ai-instruction]');
     const out = el.panelBody.querySelector('[data-ai-out]');
-    const run = (fn) => {
-      const text = input.value.trim();
-      if (!text) { MB.toast('Введите текст'); return; }
-      out.textContent = fn(text);
+    const output = el.panelBody.querySelector('[data-ai-text]');
+    const status = el.panelBody.querySelector('[data-ai-status]');
+    const applyBtn = el.panelBody.querySelector('[data-ai-apply]');
+    let last = null;
+    let busy = false;
+
+    const setBusy = (value, label) => {
+      busy = value;
+      el.panelBody.querySelectorAll('[data-ai-task], [data-ai-custom], [data-ai-apply], [data-ai-retry], [data-ai-copy]').forEach((node) => {
+        node.disabled = value;
+      });
+      if (label) status.textContent = label;
+      out.classList.toggle('is-busy', value);
     };
-    el.panelBody.querySelector('[data-ai-fix]')?.addEventListener('click', () => run((t) => t.replace(/\s+/g, ' ').trim()));
-    el.panelBody.querySelector('[data-ai-rewrite]')?.addEventListener('click', () => run((t) => `✨ ${t}`));
-    el.panelBody.querySelector('[data-ai-short]')?.addEventListener('click', () => run((t) => t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')));
+
+    const run = async (action) => {
+      if (busy) return;
+      const text = input.value.trim();
+      if (!text) {
+        MB.toast('Введите текст');
+        input.focus();
+        return;
+      }
+      if (!MB.ai) {
+        MB.toast('Metro AI не загрузился — обновите страницу');
+        return;
+      }
+      last = action;
+      out.hidden = false;
+      output.textContent = '';
+      setBusy(true, 'Metro AI думает…');
+      try {
+        const result = action.kind === 'custom'
+          ? await MB.ai.custom(action.instruction, text)
+          : await MB.ai.run(action.task, text);
+        output.textContent = result;
+        out.dataset.hasResult = '1';
+        if (applyBtn) applyBtn.disabled = false;
+        setBusy(false, 'готово');
+      } catch (error) {
+        output.textContent = 'Не получилось получить ответ. Проверьте интернет и нажмите «Ещё вариант».';
+        out.dataset.hasResult = '';
+        setBusy(false, error?.message || 'ошибка');
+        if (applyBtn) applyBtn.disabled = true;
+      }
+    };
+
+    el.panelBody.querySelectorAll('[data-ai-task]').forEach((button) => {
+      button.addEventListener('click', () => run({ kind: 'task', task: button.dataset.aiTask }));
+    });
+    el.panelBody.querySelector('[data-ai-custom]')?.addEventListener('click', () => {
+      const value = instruction.value.trim();
+      if (!value) {
+        MB.toast('Напишите задание для Metro AI');
+        instruction.focus();
+        return;
+      }
+      run({ kind: 'custom', instruction: value });
+    });
+    instruction?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        el.panelBody.querySelector('[data-ai-custom]')?.click();
+      }
+    });
+    el.panelBody.querySelector('[data-ai-retry]')?.addEventListener('click', () => {
+      if (last) run(last);
+    });
+    applyBtn?.addEventListener('click', () => {
+      if (!out.dataset.hasResult) return;
+      input.value = output.textContent;
+      input.focus();
+      MB.toast('Текст заменён');
+    });
+    el.panelBody.querySelector('[data-ai-copy]')?.addEventListener('click', async () => {
+      const text = output.textContent;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        MB.toast('Скопировано');
+      } catch {
+        const area = document.createElement('textarea');
+        area.value = text;
+        document.body.append(area);
+        area.select();
+        try { document.execCommand('copy'); MB.toast('Скопировано'); } catch { MB.toast('Не удалось скопировать'); }
+        area.remove();
+      }
+    });
   };
 
   const renderFontSize = () => {

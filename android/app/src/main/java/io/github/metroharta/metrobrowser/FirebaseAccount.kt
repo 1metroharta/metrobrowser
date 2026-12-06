@@ -3,6 +3,7 @@ package io.github.metroharta.metrobrowser
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 /* Вход в аккаунт на Android без google-services.json.
    Используется тот же проект Firebase, что и в веб-версии, но через
@@ -13,20 +14,27 @@ object FirebaseAccount {
     private const val API_KEY = "AIzaSyCkngMNbPff7sUunIVfasgdod0RO0deH0Q"
     private const val BASE = "https://identitytoolkit.googleapis.com/v1/accounts:"
     private const val TOKEN_URL = "https://securetoken.googleapis.com/v1/token?key="
+    private const val DB_URL = "https://metroididid20142901-default-rtdb.firebaseio.com"
 
     data class Result(val ok: Boolean, val body: JSONObject?, val error: String = "")
 
-    private fun request(url: String, payload: JSONObject): Result {
+    private fun request(url: String, payload: JSONObject): Result = call(url, payload, "POST")
+
+    private fun call(url: String, payload: JSONObject?, method: String): Result {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
+                requestMethod = method
                 connectTimeout = 15000
                 readTimeout = 20000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                if (payload != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
             }
-            conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            if (payload != null) {
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -127,6 +135,26 @@ object FirebaseAccount {
             "${BASE}delete?key=$API_KEY",
             JSONObject().apply { put("idToken", idToken) },
         )
+
+    /* Профиль (имя и аватар) — в Realtime Database того же проекта.
+       Правила базы пускают только владельца: users/$uid. */
+    fun saveProfile(idToken: String, uid: String, email: String, name: String, avatar: String): Result {
+        if (idToken.isBlank() || uid.isBlank()) return Result(false, null, "Нужен вход в аккаунт")
+        val url = "$DB_URL/users/$uid.json?auth=" + URLEncoder.encode(idToken, "UTF-8")
+        val payload = JSONObject().apply {
+            put("name", name)
+            put("email", email)
+            put("avatar", avatar)
+            put("updatedAt", System.currentTimeMillis())
+        }
+        return call(url, payload, "PATCH")
+    }
+
+    fun loadProfile(idToken: String, uid: String): Result {
+        if (idToken.isBlank() || uid.isBlank()) return Result(false, null, "Нужен вход в аккаунт")
+        val url = "$DB_URL/users/$uid.json?auth=" + URLEncoder.encode(idToken, "UTF-8")
+        return call(url, null, "GET")
+    }
 
     /* Обновление idToken по refreshToken: сессия живёт без повторного ввода пароля. */
     fun refresh(refreshToken: String): Result =
