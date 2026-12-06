@@ -66,7 +66,7 @@ if (linuxButton) {
 const linuxCard = document.querySelector('.dl[data-platform="linux"]');
 if (linuxCard && platform === 'linux') {
   const size = linuxCard.querySelector('.dl__size');
-  if (size) size.textContent = `AppImage · ${linuxArch === 'arm64' ? 'arm64' : 'x86_64'} определён автоматически · версия B1.5.3 · без установки`;
+  if (size) size.textContent = `AppImage · ${linuxArch === 'arm64' ? 'arm64' : 'x86_64'} определён автоматически · версия B1.5.3.2 · без установки`;
 }
 
 /* ── iPhone: установка как приложения ────────────────────── */

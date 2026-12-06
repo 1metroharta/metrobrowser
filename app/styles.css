@@ -63,25 +63,25 @@ html[data-theme='dark'] {
    размытие фона, светлую кромку и блик сверху. */
 
 html[data-glass='on'] {
-  --panel: rgba(255, 253, 248, 0.985);
+  --panel: rgba(255, 253, 248, 0.98);
   --card: rgba(255, 255, 255, 0.94);
-  --chrome: rgba(255, 253, 248, 0.97);
-  --field: rgba(255, 255, 255, 0.78);
-  --field-2: rgba(255, 255, 255, 0.88);
-  --tile-bg: rgba(255, 255, 255, 0.72);
-  --line: rgba(255, 255, 255, 0.88);
-  --line-strong: rgba(255, 255, 255, 0.96);
+  --chrome: rgba(255, 253, 248, 0.96);
+  --field: rgba(255, 255, 255, 0.86);
+  --field-2: rgba(255, 255, 255, 0.94);
+  --tile-bg: rgba(255, 255, 255, 0.82);
+  --line: rgba(255, 255, 255, 0.94);
+  --line-strong: rgba(255, 255, 255, 0.98);
   --shell-blur: 64px;
 }
 html[data-theme='dark'][data-glass='on'] {
-  --panel: rgba(24, 28, 37, 0.985);
+  --panel: rgba(24, 28, 37, 0.98);
   --card: rgba(40, 46, 58, 0.94);
-  --chrome: rgba(16, 19, 26, 0.92);
-  --field: rgba(255, 255, 255, 0.32);
-  --field-2: rgba(255, 255, 255, 0.42);
-  --tile-bg: rgba(255, 255, 255, 0.32);
-  --line: rgba(255, 255, 255, 0.42);
-  --line-strong: rgba(255, 255, 255, 0.62);
+  --chrome: rgba(16, 19, 26, 0.96);
+  --field: rgba(255, 255, 255, 0.42);
+  --field-2: rgba(255, 255, 255, 0.52);
+  --tile-bg: rgba(255, 255, 255, 0.42);
+  --line: rgba(255, 255, 255, 0.52);
+  --line-strong: rgba(255, 255, 255, 0.72);
 }
 
 /* Цветная среда, которую видно сквозь стекло. */
@@ -116,8 +116,8 @@ html[data-glass='on'] .menu__tile,
 html[data-glass='on'] .tabTile,
 html[data-glass='on'] .setRow,
 html[data-glass='on'] .dockItem {
-  backdrop-filter: blur(var(--shell-blur)) saturate(1.8) contrast(1.05);
-  -webkit-backdrop-filter: blur(var(--shell-blur)) saturate(1.8) contrast(1.05);
+  backdrop-filter: blur(var(--shell-blur)) saturate(2.1) contrast(1.1);
+  -webkit-backdrop-filter: blur(var(--shell-blur)) saturate(2.1) contrast(1.1);
 }
 
 /* Светлая кромка и блик — то, что делает стекло «жидким». */

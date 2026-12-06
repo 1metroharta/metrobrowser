@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<meta name="version" content="B1.5.3 beta">
-<link rel="stylesheet" href="./styles.css?v=40">
+<meta name="version" content="B1.5.3.2 beta">
+<link rel="stylesheet" href="./styles.css?v=41">
 </head>
 <body>
 
@@ -16,7 +16,7 @@
   <div class="intro__lines" aria-hidden="true">
     <svg viewBox="0 0 420 420" preserveAspectRatio="xMidYMid slice">
       <g fill="none" stroke-linecap="round" stroke-width="2">
-
+        <path class="intro__route intro__route--a" d="M-20 300 C 90 300 90 150 210 150 S 330 20 450 20"/>
         <path class="intro__route intro__route--b" d="M-20 120 C 120 120 140 340 300 340 S 380 240 450 240"/>
         <path class="intro__route intro__route--c" d="M210 -20 V 120 S 210 210 120 210 H -20"/>
       </g>
@@ -213,10 +213,6 @@
         <i class="menu__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i>
         <span>Заметки</span>
       </button>
-      <button class="menu__tile" type="button" data-menu="extensions">
-        <i class="menu__ico menu__ico--green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></i>
-        <span>Расширения</span>
-      </button>
       <button class="menu__tile" type="button" data-menu="metroai">
         <i class="menu__ico menu__ico--violet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg></i>
         <span>Metro AI</span>
@@ -252,6 +248,10 @@
       <button class="menu__tile" type="button" data-menu="passwords">
         <i class="menu__ico menu__ico--violet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.6" y="10.4" width="14.8" height="9.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/><path d="M12 16.1v1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i>
         <span>Пароли</span>
+      </button>
+      <button class="menu__tile" type="button" data-menu="extensions">
+        <i class="menu__ico menu__ico--green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.2a2 2 0 0 1 4 0h2.3a1 1 0 0 1 1 1V8a2 2 0 0 1 0 4v2.9a1 1 0 0 1-1 1h-2.6a2 2 0 0 0-3.8 0H6.9a1 1 0 0 1-1-1v-2.9a2 2 0 0 1 0-3.8V5.2a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></i>
+        <span>Расширения</span>
       </button>
     </div>
     <div class="menu__rule menu__rule--bottom"></div>
@@ -329,7 +329,7 @@
   <div class="sheet__body">
     <div class="aboutHero">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-      <b>Metrobrowser B1.5.3 beta</b>
+      <b>Metrobrowser B1.5.3.2 beta</b>
       <span>Браузер проекта Metro · открытый код</span>
     </div>
     <div class="aboutRows">
@@ -359,9 +359,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./js/translate.js?v=40"></script>
-<script type="module" src="./js/firebase.js?v=40"></script>
-<script src="./browser.js?v=40"></script>
+<script src="./js/translate.js?v=41"></script>
+<script type="module" src="./js/firebase.js?v=41"></script>
+<script src="./browser.js?v=41"></script>
 <script>
 /* ── Заставка первого запуска ────────────────────────────────
    Только CSS-анимации (transform/opacity), поэтому плавно и на 60/120 Гц.

@@ -63,19 +63,19 @@ html[data-theme='dark'] {
    размытие фона, светлую кромку и блик сверху. */
 
 html[data-glass='on'] {
-  --panel: rgba(255, 253, 248, 0.985);
-  --card: rgba(255, 255, 255, 0.94);
-  --chrome: rgba(255, 253, 248, 0.97);
+  --panel: rgba(255, 253, 248, 0.96);
+  --card: rgba(255, 255, 255, 0.88);
+  --chrome: rgba(255, 253, 248, 0.92);
   --field: rgba(255, 255, 255, 0.78);
   --field-2: rgba(255, 255, 255, 0.88);
   --tile-bg: rgba(255, 255, 255, 0.72);
   --line: rgba(255, 255, 255, 0.88);
   --line-strong: rgba(255, 255, 255, 0.96);
-  --shell-blur: 64px;
+  --shell-blur: 48px;
 }
 html[data-theme='dark'][data-glass='on'] {
-  --panel: rgba(24, 28, 37, 0.985);
-  --card: rgba(40, 46, 58, 0.94);
+  --panel: rgba(24, 28, 37, 0.96);
+  --card: rgba(40, 46, 58, 0.88);
   --chrome: rgba(16, 19, 26, 0.92);
   --field: rgba(255, 255, 255, 0.32);
   --field-2: rgba(255, 255, 255, 0.42);

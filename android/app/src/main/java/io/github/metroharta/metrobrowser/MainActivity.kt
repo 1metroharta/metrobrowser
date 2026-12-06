@@ -126,6 +126,15 @@ class MainActivity : Activity() {
     private var receiverRegistered = false
     private var draggingTabId = -1
     private var translatedTabId = -1
+    private var tabsDialog: Dialog? = null
+    private var lastTileTapAt = 0L
+    private var metroAiChip: TextView? = null
+    private var selectedText = ""
+    private var accountToken = ""
+    private var accountRefresh = ""
+    private var accountEmail = ""
+    private var accountUid = ""
+    private var accountVerified = false
 
     private val groupColors = intArrayOf(
         Color.parseColor("#D8321F"),
@@ -251,12 +260,13 @@ class MainActivity : Activity() {
         buildBottomBar()
         applyChromeSurfaces()
         installCrashGuard()
+        createMetroAiChip()
+        loadAccount()
 
         if (!restoreSession()) createTab(START_URL)
         handleIntent(intent)
 
         bottomBar.post { checkForUpdates(false) }
-        uiHandler.postDelayed({ showAccountPrompt() }, 1800)
     }
 
     /* Своя главная страница: адрес из настроек или встроенная. */
@@ -512,6 +522,7 @@ class MainActivity : Activity() {
             webView,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
+        metroAiChip?.bringToFront()
         configure(webView, tab)
         val target = url ?: homeTarget()
         if (isHome(target)) tab.title = "Главная страница"
@@ -549,6 +560,13 @@ class MainActivity : Activity() {
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
+        }
+
+        /* Metro AI: выделенный на странице текст приходит в приложение. */
+        try {
+            webView.addJavascriptInterface(MetroBridge(tab.id), "MetroAndroid")
+        } catch (error: Exception) {
+            /* интерфейс уже добавлен */
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -614,6 +632,7 @@ class MainActivity : Activity() {
                     syncTranslateVisibility(tab)
                 }
                 renderChips()
+                view.evaluateJavascript(METRO_SELECTION_SCRIPT, null)
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
@@ -684,6 +703,7 @@ class MainActivity : Activity() {
 
     private fun selectTab(tab: Tab) {
         activeId = tab.id
+        metroAiChip?.visibility = View.GONE
         tabs.forEach { it.webView.visibility = if (it.id == tab.id) View.VISIBLE else View.GONE }
         syncAddress()
         syncNavigation()
@@ -1389,7 +1409,9 @@ class MainActivity : Activity() {
 
     private fun showTabs() {
         if (tabs.isEmpty()) return
+        if (tabsDialog?.isShowing == true) return
         val dialog = Dialog(this)
+        tabsDialog = dialog
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         fun rebuild() {
@@ -1515,6 +1537,7 @@ class MainActivity : Activity() {
         root.addView(foot)
 
         dialog.setContentView(root)
+        dialog.setOnDismissListener { if (tabsDialog === dialog) tabsDialog = null }
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
         safeShow(dialog)
@@ -1526,6 +1549,28 @@ class MainActivity : Activity() {
 
     private fun tabGrid(list: List<Tab>, dialog: Dialog, rebuild: () -> Unit): View {
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        /* Пустое место сетки — сброс группы: перетащили карточку мимо других. */
+        wrap.setOnDragListener { _, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DROP -> {
+                    val source = draggingTabId
+                    draggingTabId = -1
+                    if (source > 0 && groups.any { it.tabs.contains(source) }) {
+                        ungroupTab(source)
+                        toast("Вкладка вышла из группы")
+                        renderChips()
+                        rebuild()
+                    }
+                    true
+                }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    draggingTabId = -1
+                    true
+                }
+                else -> false
+            }
+        }
         list.chunked(2).forEach { pair ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             pair.forEachIndexed { index, tab ->
@@ -1644,9 +1689,18 @@ class MainActivity : Activity() {
         }
 
         tile.setOnClickListener {
+            /* Двойной тап по карточке раньше закрывал уже закрытый диалог и
+               ронял приложение. Гасим повторный клик и проверяем состояние. */
+            val now = System.currentTimeMillis()
+            if (now - lastTileTapAt < 350) return@setOnClickListener
+            lastTileTapAt = now
             if (!dragging && !menuShown) {
                 selectTab(tab)
-                dialog.dismiss()
+                try {
+                    if (dialog.isShowing) dialog.dismiss()
+                } catch (error: Exception) {
+                    /* диалог уже закрыт */
+                }
             }
         }
 
@@ -2217,6 +2271,546 @@ class MainActivity : Activity() {
         return row
     }
 
+    /* ── Metro AI (Android) ────────────────────────────────
+       Выделили текст на странице — над контентом появляется кнопка Metro AI.
+       Работает на устройстве, без отправки текста на сервер. */
+
+    private fun createMetroAiChip() {
+        val chip = TextView(this).apply {
+            text = "✨ Metro AI"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.panel))
+            setPadding(dp(16), dp(9), dp(16), dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                colors = intArrayOf(getColor(R.color.violet), getColor(R.color.indigo))
+                orientation = GradientDrawable.Orientation.LEFT_RIGHT
+            }
+            elevation = dp(8).toFloat()
+            visibility = View.GONE
+            setOnClickListener {
+                hideKeyboard()
+                showMetroAi(selectedText)
+            }
+        }
+        webContainer.addView(
+            chip,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(18)
+            },
+        )
+        metroAiChip = chip
+    }
+
+    private inner class MetroBridge(private val tabId: Int) {
+        @android.webkit.JavascriptInterface
+        fun selection(text: String) {
+            uiHandler.post { onMetroSelection(tabId, text) }
+        }
+    }
+
+    private fun onMetroSelection(tabId: Int, text: String) {
+        if (tabId != activeId) return
+        val value = text.trim()
+        if (value.isEmpty()) {
+            selectedText = ""
+            metroAiChip?.visibility = View.GONE
+            return
+        }
+        if (value.length > 6000) return
+        selectedText = value
+        val chip = metroAiChip ?: return
+        if (chip.visibility != View.VISIBLE) {
+            chip.visibility = View.VISIBLE
+            chip.alpha = 0f
+            chip.animate().alpha(1f).setDuration(160).start()
+        }
+    }
+
+    private fun fixText(text: String): String {
+        val flat = text.replace(Regex("\\s+"), " ").trim()
+        if (flat.isEmpty()) return flat
+        val sentences = flat.split(Regex("(?<=[.!?])\\s+"))
+        return sentences.joinToString(" ") { sentence ->
+            val clean = sentence.trim()
+            if (clean.isEmpty()) clean else clean[0].uppercase() + clean.substring(1)
+        }.let { if (it.lastOrNull()?.let { ch -> ch.isLetterOrDigit() } == true) "$it." else it }
+    }
+
+    private fun makeInteresting(text: String): String {
+        val fixed = fixText(text)
+        if (fixed.isEmpty()) return fixed
+        return "✨ $fixed"
+    }
+
+    private fun shortenText(text: String): String {
+        val fixed = fixText(text)
+        if (fixed.isEmpty()) return fixed
+        return fixed.split(Regex("(?<=[.!?])\\s+")).take(2).joinToString(" ")
+    }
+
+    private fun showMetroAi(initial: String) {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(9), dp(15), dp(16))
+            background = surface(26)
+        }
+        root.addView(sheetHandle())
+        root.addView(sheetHeader("Metro AI", "помощник по тексту") { dialog.dismiss() })
+
+        val input = EditText(this).apply {
+            setText(initial)
+            hint = "Вставьте или напишите текст"
+            textSize = 14f
+            minLines = 5
+            maxLines = 9
+            gravity = Gravity.TOP
+            setTextColor(getColor(R.color.ink))
+            setHintTextColor(getColor(R.color.muted))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(R.color.soft, 15)
+        }
+        root.addView(
+            input,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(10) },
+        )
+
+        fun applyAction(action: (String) -> String) {
+            val text = input.text.toString().trim()
+            if (text.isEmpty()) {
+                toast("Введите текст")
+                return
+            }
+            val result = action(text)
+            input.setText(result)
+            input.setSelection(result.length)
+        }
+
+        val actions: List<Pair<String, (String) -> String>> = listOf(
+            "Исправить" to { text: String -> fixText(text) },
+            "Интереснее" to { text: String -> makeInteresting(text) },
+            "Сократить" to { text: String -> shortenText(text) },
+        )
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        actions.forEachIndexed { index, pair ->
+            row.addView(TextView(this).apply {
+                text = pair.first
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.ink))
+                setPadding(dp(6), dp(11), dp(6), dp(11))
+                background = rounded(R.color.soft, 13)
+                setOnClickListener { applyAction(pair.second) }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (index < actions.size - 1) marginEnd = dp(6)
+            })
+        }
+        root.addView(row)
+
+        val foot = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        foot.addView(TextView(this).apply {
+            text = "Новый текст"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(11), 0, dp(11))
+            background = rounded(R.color.soft, 13)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+            setOnClickListener {
+                input.setText("")
+                input.requestFocus()
+            }
+        })
+        foot.addView(TextView(this).apply {
+            text = "Копировать"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.panel))
+            setPadding(0, dp(11), 0, dp(11))
+            background = rounded(R.color.ink, 13)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                copyToClipboard(input.text.toString())
+                dialog.dismiss()
+            }
+        })
+        root.addView(foot)
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setGravity(Gravity.BOTTOM)
+        dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(280)),
+            (resources.displayMetrics.heightPixels * 0.62f).toInt(),
+        )
+    }
+
+    /* ── Аккаунт (Firebase REST) ─────────────────────────── */
+
+    private fun loadAccount() {
+        accountToken = prefs.getString("acc_token", "").orEmpty()
+        accountRefresh = prefs.getString("acc_refresh", "").orEmpty()
+        accountEmail = prefs.getString("acc_email", "").orEmpty()
+        accountUid = prefs.getString("acc_uid", "").orEmpty()
+        accountVerified = prefs.getBoolean("acc_verified", false)
+        if (accountRefresh.isNotBlank()) refreshAccountState()
+    }
+
+    private fun saveAccount(email: String, token: String, refresh: String, uid: String, verified: Boolean) {
+        accountEmail = email
+        accountToken = token
+        accountRefresh = refresh
+        accountUid = uid
+        accountVerified = verified
+        prefs.edit()
+            .putString("acc_token", token)
+            .putString("acc_refresh", refresh)
+            .putString("acc_email", email)
+            .putString("acc_uid", uid)
+            .putBoolean("acc_verified", verified)
+            .apply()
+    }
+
+    private fun clearAccount() {
+        accountToken = ""
+        accountRefresh = ""
+        accountEmail = ""
+        accountUid = ""
+        accountVerified = false
+        prefs.edit()
+            .remove("acc_token")
+            .remove("acc_refresh")
+            .remove("acc_email")
+            .remove("acc_uid")
+            .remove("acc_verified")
+            .apply()
+    }
+
+    private fun accountTitle(): String =
+        if (accountToken.isBlank()) "Гость" else accountEmail.ifBlank { "Аккаунт" }
+
+    private fun accountSubtitle(): String = when {
+        accountToken.isBlank() -> "Войти в аккаунт"
+        accountVerified -> "аккаунт подтверждён"
+        else -> "подтвердите e-mail"
+    }
+
+    private fun refreshAccountState() {
+        val token = accountToken
+        val refresh = accountRefresh
+        if (token.isBlank() && refresh.isBlank()) return
+        Thread {
+            var result = if (token.isNotBlank()) FirebaseAccount.lookup(token) else FirebaseAccount.Result(false, null)
+            var activeToken = token
+            if (!result.ok && refresh.isNotBlank()) {
+                val refreshed = FirebaseAccount.refresh(refresh)
+                val newToken = refreshed.body?.optString("id_token").orEmpty()
+                if (refreshed.ok && newToken.isNotBlank()) {
+                    activeToken = newToken
+                    result = FirebaseAccount.lookup(newToken)
+                }
+            }
+            if (result.ok) {
+                val user = result.body?.optJSONArray("users")?.optJSONObject(0)
+                val verified = user?.optBoolean("emailVerified", false) ?: accountVerified
+                val email = user?.optString("email").orEmpty().ifBlank { accountEmail }
+                runOnUiThread { saveAccount(email, activeToken, accountRefresh, accountUid, verified) }
+            }
+        }.start()
+    }
+
+    private fun field(hint: String, password: Boolean = false): EditText =
+        EditText(this).apply {
+            this.hint = hint
+            textSize = 14f
+            setTextColor(getColor(R.color.ink))
+            setHintTextColor(getColor(R.color.muted))
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = rounded(R.color.soft, 14)
+            inputType = if (password) {
+                android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            } else {
+                android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            }
+        }
+
+    private fun primaryButton(label: String, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.panel))
+            setPadding(0, dp(13), 0, dp(13))
+            background = rounded(R.color.ink, 14)
+            setOnClickListener { action() }
+        }
+
+    private fun showAccountSheet() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(9), dp(15), dp(18))
+            background = surface(26)
+        }
+        root.addView(sheetHandle())
+        root.addView(sheetHeader("Аккаунт", "Metrobrowser ID") { dialog.dismiss() })
+
+        if (accountToken.isNotBlank()) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(R.color.soft, 16)
+            }
+            card.addView(TextView(this).apply {
+                text = accountEmail.ifBlank { "Аккаунт" }
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.ink))
+            })
+            card.addView(TextView(this).apply {
+                text = if (accountVerified) "e-mail подтверждён" else "подтвердите e-mail"
+                textSize = 11f
+                setTextColor(if (accountVerified) getColor(R.color.green) else getColor(R.color.amber))
+            })
+            root.addView(
+                card,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(10) },
+            )
+            root.addView(menuRow(R.drawable.ic_key, "Сменить пароль") { dialog.dismiss(); showChangePassword() })
+            root.addView(menuRow(R.drawable.ic_trash, "Удалить аккаунт", accent = R.color.red) {
+                dialog.dismiss()
+                confirmDeleteAccount()
+            })
+            root.addView(menuRow(R.drawable.ic_globe, "Выйти") {
+                clearAccount()
+                toast("Вы вышли")
+                dialog.dismiss()
+            })
+        } else {
+            root.addView(TextView(this).apply {
+                text = "Давайте войдём в аккаунт"
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.ink))
+                setPadding(0, dp(8), 0, dp(2))
+            })
+            root.addView(TextView(this).apply {
+                text = "Вход по e-mail и паролю. После регистрации придёт письмо для подтверждения — пароль вводить повторно не нужно."
+                textSize = 11.5f
+                setTextColor(getColor(R.color.muted))
+                setPadding(0, 0, 0, dp(10))
+            })
+
+            val email = field("E-mail")
+            val pass = field("Пароль", password = true)
+            root.addView(email, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(
+                pass,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(8) },
+            )
+            val note = TextView(this).apply {
+                text = ""
+                textSize = 11f
+                setTextColor(getColor(R.color.muted))
+                setPadding(0, dp(7), 0, 0)
+            }
+            root.addView(note)
+
+            fun submit(register: Boolean) {
+                val mail = email.text.toString().trim()
+                val password = pass.text.toString()
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+                    note.text = "Введите корректный e-mail"
+                    return
+                }
+                if (password.length < 6) {
+                    note.text = "Пароль минимум 6 символов"
+                    return
+                }
+                note.text = "Подключаемся…"
+                Thread {
+                    val result = if (register) FirebaseAccount.signUp(mail, password) else FirebaseAccount.signIn(mail, password)
+                    val body = result.body
+                    if (!result.ok || body == null) {
+                        runOnUiThread { note.text = result.error }
+                        return@Thread
+                    }
+                    val token = body.optString("idToken")
+                    val refresh = body.optString("refreshToken")
+                    val uid = body.optString("localId")
+                    if (register) {
+                        val sent = FirebaseAccount.sendVerification(token)
+                        runOnUiThread {
+                            saveAccount(mail, token, refresh, uid, false)
+                            note.text = if (sent.ok) {
+                                "Письмо отправлено. Подтвердите e-mail — вход произойдёт автоматически."
+                            } else {
+                                sent.error
+                            }
+                        }
+                        repeat(60) {
+                            Thread.sleep(4000)
+                            val look = FirebaseAccount.lookup(token)
+                            val verified = look.body?.optJSONArray("users")?.optJSONObject(0)
+                                ?.optBoolean("emailVerified", false) ?: false
+                            if (verified) {
+                                runOnUiThread {
+                                    saveAccount(mail, token, refresh, uid, true)
+                                    toast("E-mail подтверждён, вход выполнен")
+                                    dialog.dismiss()
+                                }
+                                return@Thread
+                            }
+                        }
+                    } else {
+                        val look = FirebaseAccount.lookup(token)
+                        val verified = look.body?.optJSONArray("users")?.optJSONObject(0)
+                            ?.optBoolean("emailVerified", false) ?: false
+                        runOnUiThread {
+                            saveAccount(mail, token, refresh, uid, verified)
+                            toast("Вход выполнен")
+                            dialog.dismiss()
+                        }
+                    }
+                }.start()
+            }
+
+            val login = primaryButton("Войти") { submit(false) }
+            root.addView(
+                login,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(10) },
+            )
+            root.addView(TextView(this).apply {
+                text = "Зарегистрироваться"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.ink))
+                setPadding(0, dp(11), 0, dp(11))
+                background = rounded(R.color.soft, 13)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(8) }
+                setOnClickListener { submit(true) }
+            })
+            root.addView(TextView(this).apply {
+                text = "Пропустить"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.muted))
+                setPadding(0, dp(10), 0, 0)
+                setOnClickListener { dialog.dismiss() }
+            })
+        }
+
+        val scroll = ScrollView(this)
+        scroll.addView(root)
+        dialog.setContentView(scroll)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setGravity(Gravity.BOTTOM)
+        dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(280)),
+            (resources.displayMetrics.heightPixels * 0.72f).toInt(),
+        )
+    }
+
+    private fun showChangePassword() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(18))
+            background = surface(24)
+        }
+        root.addView(sheetHeader("Сменить пароль", null) { dialog.dismiss() })
+        val fieldView = field("Новый пароль", password = true)
+        root.addView(
+            fieldView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(12) },
+        )
+        val note = TextView(this).apply {
+            textSize = 11f
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, dp(8), 0, 0)
+        }
+        root.addView(note)
+        root.addView(
+            primaryButton("Сохранить") {
+                val value = fieldView.text.toString()
+                if (value.length < 6) {
+                    note.text = "Пароль минимум 6 символов"
+                    return@primaryButton
+                }
+                note.text = "Сохраняем…"
+                Thread {
+                    val result = FirebaseAccount.changePassword(accountToken, value)
+                    runOnUiThread {
+                        if (result.ok) {
+                            result.body?.optString("idToken")?.takeIf { it.isNotBlank() }?.let {
+                                saveAccount(accountEmail, it, accountRefresh, accountUid, accountVerified)
+                            }
+                            toast("Пароль изменён")
+                            dialog.dismiss()
+                        } else {
+                            note.text = result.error
+                        }
+                    }
+                }.start()
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(12) },
+        )
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(260)),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+    }
+
+    private fun confirmDeleteAccount() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Удалить аккаунт?")
+            .setMessage("Аккаунт и данные входа будут удалены безвозвратно.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Удалить") { _, _ ->
+                Thread {
+                    val result = FirebaseAccount.deleteAccount(accountToken)
+                    runOnUiThread {
+                        if (result.ok || result.error.contains("Сессия истекла")) {
+                            clearAccount()
+                            toast("Аккаунт удалён")
+                        } else {
+                            toast(result.error)
+                        }
+                    }
+                }.start()
+            }
+            .show()
+    }
+
     private fun showMainMenu() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
@@ -2249,47 +2843,26 @@ class MainActivity : Activity() {
                 )
             })
         })
-        val accountBox = LinearLayout(this).apply {
+        val titles = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val savedAccount = prefs.getString("account_email", "").orEmpty()
-        if (savedAccount.isBlank()) {
-            accountBox.addView(TextView(this@MainActivity).apply {
-                text = "Гость"
-                textSize = 19f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(getColor(R.color.ink))
-            })
-            accountBox.addView(TextView(this@MainActivity).apply {
-                text = "Войти в аккаунт"
-                textSize = 10.5f
-                setTextColor(getColor(R.color.amber))
-                setOnClickListener { dialog.dismiss(); showSignInDialog() }
-            })
-        } else {
-            accountBox.addView(TextView(this@MainActivity).apply {
-                text = savedAccount
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(getColor(R.color.ink))
-            })
-            accountBox.addView(TextView(this@MainActivity).apply {
-                text = "Аккаунт"
-                textSize = 10.5f
-                setTextColor(getColor(R.color.muted))
-            })
-        }
-        head.addView(accountBox)
-        head.addView(TextView(this).apply {
-            text = "⋮"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
-            background = rounded(R.color.soft, 11)
-            setOnClickListener { showAccountMenu(it) }
+        titles.addView(TextView(this@MainActivity).apply {
+            text = accountTitle()
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.ink))
         })
+        titles.addView(TextView(this@MainActivity).apply {
+            text = accountSubtitle()
+            textSize = 10.5f
+            setTextColor(getColor(R.color.muted))
+        })
+        head.addView(titles)
+        head.setOnClickListener {
+            dialog.dismiss()
+            showAccountSheet()
+        }
         head.addView(TextView(this).apply {
             text = "✕"
             textSize = 15f
@@ -2429,6 +3002,7 @@ class MainActivity : Activity() {
                 tile(R.drawable.ic_download, "Загрузки", R.color.green) { dialog.dismiss(); showDownloadCenter() },
                 tile(R.drawable.ic_share, "Поделиться", R.color.indigo) { dialog.dismiss(); sharePage() },
                 tile(R.drawable.ic_incognito, "Инкогнито", R.color.violet) { dialog.dismiss(); openIncognito() },
+                tile(R.drawable.ic_text, "Metro AI", R.color.red) { dialog.dismiss(); showMetroAi("") },
                 tile(
                     R.drawable.ic_settings,
                     "Параметры",
@@ -2453,10 +3027,6 @@ class MainActivity : Activity() {
             dialog.dismiss()
             createTab("file:///android_asset/vault.html")
         })
-        lastRow.add(tile(R.drawable.ic_extensions, "Расширения", R.color.violet) {
-            dialog.dismiss()
-            showExtensions()
-        })
         tileRow(lastRow)
 
         /* Версия в подвале открывает «О браузере»: плитка освобождена
@@ -2480,296 +3050,6 @@ class MainActivity : Activity() {
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(280)),
             (resources.displayMetrics.heightPixels * 0.66f).toInt(),
-        )
-    }
-
-    /* ── Аккаунт (Firebase) ─────────────────────────────── */
-
-    private fun showAccountMenu(anchor: View) {
-        val popup = android.widget.PopupMenu(this, anchor)
-        popup.menu.add("Управление аккаунтом")
-        popup.menu.add("Выйти")
-        popup.setOnMenuItemClickListener { item ->
-            when (item.title.toString()) {
-                "Выйти" -> {
-                    prefs.edit().remove("account_email").remove("account_token").apply()
-                    toast("Вы вышли")
-                    showMainMenu()
-                }
-                else -> showAccountManage()
-            }
-            true
-        }
-        popup.show()
-    }
-
-    private fun showAccountManage() {
-        val email = prefs.getString("account_email", "").orEmpty()
-        val dialog = Dialog(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = surface(24)
-        }
-        root.addView(sheetHeader("Управление аккаунтом", email) { dialog.dismiss() })
-        root.addView(TextView(this).apply {
-            text = "Удалить аккаунт"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.panel))
-            setPadding(0, dp(13), 0, dp(13))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat()
-                setColor(getColor(R.color.red))
-            }
-            setOnClickListener {
-                dialog.dismiss()
-                deleteFirebaseAccount()
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(12) }
-        })
-        dialog.setContentView(root)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setGravity(Gravity.CENTER)
-        safeShow(dialog)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.88f).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        )
-    }
-
-    private fun showSignInDialog() {
-        val dialog = Dialog(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = surface(24)
-        }
-        root.addView(sheetHeader("Вход в аккаунт", "Metrobrowser") { dialog.dismiss() })
-        val emailInput = EditText(this).apply {
-            hint = "Email"
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(R.color.soft, 12)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(12) }
-        }
-        val passInput = EditText(this).apply {
-            hint = "Пароль"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(R.color.soft, 12)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(8) }
-        }
-        root.addView(emailInput)
-        root.addView(passInput)
-
-        fun doSignIn() {
-            val email = emailInput.text.toString().trim()
-            val pass = passInput.text.toString()
-            if (email.isBlank() || pass.isBlank()) { toast("Введите email и пароль"); return }
-            firebaseAuth("signInWithPassword", email, pass, dialog)
-        }
-        fun doSignUp() {
-            val email = emailInput.text.toString().trim()
-            val pass = passInput.text.toString()
-            if (email.isBlank() || pass.isBlank()) { toast("Введите email и пароль"); return }
-            firebaseAuth("signUp", email, pass, dialog, sendVerification = true)
-        }
-
-        root.addView(TextView(this).apply {
-            text = "Войти"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.panel))
-            setPadding(0, dp(13), 0, dp(13))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat()
-                colors = intArrayOf(getColor(R.color.red), getColor(R.color.amber))
-                orientation = GradientDrawable.Orientation.LEFT_RIGHT
-            }
-            setOnClickListener { doSignIn() }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(12) }
-        })
-        root.addView(TextView(this).apply {
-            text = "Регистрация"
-            textSize = 12.5f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.ink))
-            setPadding(0, dp(10), 0, dp(4))
-            setOnClickListener { doSignUp() }
-        })
-        root.addView(TextView(this).apply {
-            text = "Пропустить"
-            textSize = 12.5f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, dp(4), 0, dp(4))
-            setOnClickListener { dialog.dismiss() }
-        })
-        dialog.setContentView(root)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setGravity(Gravity.CENTER)
-        safeShow(dialog)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.88f).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        )
-    }
-
-    private fun firebaseAuth(endpoint: String, email: String, password: String, dialog: Dialog, sendVerification: Boolean = false) {
-        Thread {
-            try {
-                val url = URL("https://identitytoolkit.googleapis.com/v1/accounts:$endpoint?key=AIzaSyCkngMNbPff7sUunIVfasgdod0RO0deH0Q")
-                val conn = url.openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                val body = JSONObject().apply {
-                    put("email", email)
-                    put("password", password)
-                    put("returnSecureToken", true)
-                }.toString()
-                conn.outputStream.use { it.write(body.toByteArray()) }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val resp = stream.bufferedReader().readText()
-                if (code in 200..299) {
-                    val json = JSONObject(resp)
-                    val token = json.optString("idToken")
-                    val userEmail = json.optString("email")
-                    runOnUiThread {
-                        prefs.edit().putString("account_email", userEmail).putString("account_token", token).apply()
-                        toast("Вы вошли")
-                        dialog.dismiss()
-                        showMainMenu()
-                    }
-                    if (sendVerification) sendEmailVerification(token)
-                } else {
-                    runOnUiThread { toast("Ошибка: ${JSONObject(resp).optString("error", "unknown")}") }
-                }
-            } catch (error: Exception) {
-                runOnUiThread { toast("Нет сети") }
-            }
-        }.start()
-    }
-
-    private fun sendEmailVerification(token: String) {
-        Thread {
-            try {
-                val url = URL("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=AIzaSyCkngMNbPff7sUunIVfasgdod0RO0deH0Q")
-                val conn = url.openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                val body = JSONObject().apply {
-                    put("requestType", "VERIFY_EMAIL")
-                    put("idToken", token)
-                }.toString()
-                conn.outputStream.use { it.write(body.toByteArray()) }
-                conn.responseCode
-            } catch (error: Exception) {
-                /* письмо не отправилось — не критично */
-            }
-        }.start()
-    }
-
-    private fun deleteFirebaseAccount() {
-        val token = prefs.getString("account_token", "").orEmpty()
-        if (token.isBlank()) { toast("Вы не вошли"); return }
-        Thread {
-            try {
-                val url = URL("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=AIzaSyCkngMNbPff7sUunIVfasgdod0RO0deH0Q")
-                val conn = url.openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                val body = JSONObject().apply { put("idToken", token) }.toString()
-                conn.outputStream.use { it.write(body.toByteArray()) }
-                val code = conn.responseCode
-                runOnUiThread {
-                    if (code in 200..299) {
-                        prefs.edit().remove("account_email").remove("account_token").apply()
-                        toast("Аккаунт удалён")
-                        showMainMenu()
-                    } else {
-                        toast("Не удалось удалить аккаунт")
-                    }
-                }
-            } catch (error: Exception) {
-                runOnUiThread { toast("Нет сети") }
-            }
-        }.start()
-    }
-
-    private fun showAccountPrompt() {
-        if (!prefs.getString("account_email", "").isNullOrBlank()) return
-        val dialog = Dialog(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = surface(24)
-        }
-        root.addView(TextView(this).apply {
-            text = "Давайте войдём в аккаунт"
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.ink))
-        })
-        root.addView(TextView(this).apply {
-            text = "Синхронизация и личные данные будут доступны после входа."
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, dp(6), 0, dp(12))
-        })
-        root.addView(TextView(this).apply {
-            text = "Войти"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.panel))
-            setPadding(0, dp(13), 0, dp(13))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat()
-                colors = intArrayOf(getColor(R.color.red), getColor(R.color.amber))
-                orientation = GradientDrawable.Orientation.LEFT_RIGHT
-            }
-            setOnClickListener { dialog.dismiss(); showSignInDialog() }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        })
-        root.addView(TextView(this).apply {
-            text = "Пропустить"
-            textSize = 12.5f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, dp(8), 0, dp(4))
-            setOnClickListener { dialog.dismiss() }
-        })
-        dialog.setContentView(root)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setGravity(Gravity.CENTER)
-        safeShow(dialog)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.88f).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
     }
 
@@ -3074,7 +3354,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Открыть магазин Chrome"
+            text = "Скоро"
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -3085,7 +3365,7 @@ class MainActivity : Activity() {
                 colors = intArrayOf(getColor(R.color.violet), getColor(R.color.indigo))
                 orientation = GradientDrawable.Orientation.LEFT_RIGHT
             }
-            setOnClickListener { dialog.dismiss(); createTab("https://chromewebstore.google.com/") }
+            setOnClickListener { toast("Расширения появятся в следующем обновлении") }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -3662,8 +3942,12 @@ class MainActivity : Activity() {
     }
 
     private fun compareVersions(a: String, b: String): Int {
-        val left = a.split(".").map { it.toIntOrNull() ?: 0 }
-        val right = b.split(".").map { it.toIntOrNull() ?: 0 }
+        fun parts(value: String): List<Int> =
+            value.replace(Regex("[^0-9.]"), "")
+                .split(".")
+                .map { it.toIntOrNull() ?: 0 }
+        val left = parts(a)
+        val right = parts(b)
         for (index in 0 until maxOf(left.size, right.size)) {
             val diff = (left.getOrNull(index) ?: 0) - (right.getOrNull(index) ?: 0)
             if (diff != 0) return diff
@@ -4337,5 +4621,26 @@ class MainActivity : Activity() {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/124.0.0.0 Safari/537.36 Metrobrowser/1.5"
         private const val REQ_FILE = 41
+
+        /* Следит за выделением текста на странице и отдаёт его в приложение. */
+        private val METRO_SELECTION_SCRIPT = """
+            (function () {
+              if (window.__mbSelectionHook) return;
+              window.__mbSelectionHook = true;
+              var last = '';
+              setInterval(function () {
+                try {
+                  var sel = window.getSelection ? window.getSelection() : null;
+                  var text = sel ? String(sel) : '';
+                  if (text !== last) {
+                    last = text;
+                    if (window.MetroAndroid && window.MetroAndroid.selection) {
+                      window.MetroAndroid.selection(text);
+                    }
+                  }
+                } catch (e) {}
+              }, 400);
+            })();
+        """.trimIndent()
     }
 }
