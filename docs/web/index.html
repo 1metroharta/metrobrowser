@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<meta name="version" content="B1.5.3.2 beta">
-<link rel="stylesheet" href="./styles.css?v=41">
+<meta name="version" content="B1.5.3.4 beta">
+<link rel="stylesheet" href="./styles.css?v=45">
 </head>
 <body>
 
@@ -151,7 +151,7 @@
   <div class="menu__veil" data-close-menu></div>
   <section class="menu__panel" id="menuPanel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
     <header class="menu__head">
-      <span class="menu__mark" aria-hidden="true">
+      <span class="menu__mark" id="menuAvatar" aria-hidden="true">
         <svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
       </span>
       <span class="menu__title" id="menuAccount">
@@ -329,7 +329,7 @@
   <div class="sheet__body">
     <div class="aboutHero">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-      <b>Metrobrowser B1.5.3.2 beta</b>
+      <b>Metrobrowser B1.5.3.4 beta</b>
       <span>Браузер проекта Metro · открытый код</span>
     </div>
     <div class="aboutRows">
@@ -359,9 +359,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./js/translate.js?v=41"></script>
-<script type="module" src="./js/firebase.js?v=41"></script>
-<script src="./browser.js?v=41"></script>
+<script src="./js/translate.js?v=44"></script>
+<script type="module" src="./js/firebase.js?v=44"></script>
+<script src="./browser.js?v=44"></script>
 <script>
 /* ── Заставка первого запуска ────────────────────────────────
    Только CSS-анимации (transform/opacity), поэтому плавно и на 60/120 Гц.

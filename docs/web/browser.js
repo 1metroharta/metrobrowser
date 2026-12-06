@@ -1,13 +1,20 @@
 /* Metrobrowser — загрузчик интерфейса.
    Части приложения подключаются по порядку: ядро (app/js/core.js),
-   хранилище паролей (app/js/vault.js) и слой интерфейса (app/js/ui.js).
+   хранилище паролей (app/js/vault.js), слой интерфейса (app/js/ui.js),
+   Metro AI (app/js/ai.js) и аккаунт (app/js/account.js).
    Так файлы остаются небольшими, а порядок выполнения предсказуемым. */
 
 (function () {
   'use strict';
 
   /* ?v= — чтобы после обновления браузер не держал старые скрипты в кэше. */
-  const parts = ['./js/core.js?v=40', './js/vault.js?v=40', './js/ui.js?v=40'];
+  const parts = [
+    './js/core.js?v=41',
+    './js/vault.js?v=41',
+    './js/ui.js?v=41',
+    './js/ai.js?v=41',
+    './js/account.js?v=41',
+  ];
 
   function load(src) {
     return new Promise((resolve, reject) => {

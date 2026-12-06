@@ -20,8 +20,8 @@
   --card-2: rgba(255, 255, 255, 0.58);
   --card-solid: #ffffff;
   --field: rgba(20, 22, 27, 0.05);
-  --glass: rgba(255, 255, 255, 0.22);
-  --glass-line: rgba(255, 255, 255, 0.55);
+  --glass: rgba(255, 255, 255, 0.7);
+  --glass-line: rgba(255, 255, 255, 0.85);
   --accent: #d8321f;
   --accent-2: #e8a013;
   --accent-ink: #ffffff;
@@ -44,8 +44,8 @@ html[data-theme='dark'] {
   --card-2: rgba(20, 23, 30, 0.52);
   --card-solid: #171a21;
   --field: rgba(255, 255, 255, 0.08);
-  --glass: rgba(22, 26, 34, 0.34);
-  --glass-line: rgba(255, 255, 255, 0.32);
+  --glass: rgba(20, 23, 30, 0.78);
+  --glass-line: rgba(255, 255, 255, 0.5);
   --accent: #ff6a52;
   --accent-2: #f0b13a;
   --accent-ink: #1a1105;
@@ -579,6 +579,21 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
   .wall { transform: none !important; }
 }
+
+/* ── Полировка B1.5.3.2 ─────────────────────────────────────── */
+:root { --card: rgba(255,255,255,.9); --card-2: rgba(255,255,255,.74); --shadow-soft: 0 14px 36px -20px rgba(20,22,27,.4); }
+html[data-theme='dark'] { --card: rgba(20,23,30,.9); --card-2: rgba(20,23,30,.74); }
+.widget { padding: 18px; }
+.pin { border-radius: 20px; }
+.pin__title { font-size: 13.5px; letter-spacing: -.01em; }
+.widget__head b { letter-spacing: .1em; }
+.search { box-shadow: 0 24px 60px -26px rgba(20,22,27,.55), 0 1px 0 rgba(255,255,255,.55) inset; }
+html[data-theme='dark'] .search { box-shadow: 0 26px 70px -28px #000, 0 1px 0 rgba(255,255,255,.06) inset; }
+
+
+.sec__head h2, .zoneHead, .zoneHead b { color: var(--ink-soft); text-shadow: 0 1px 10px rgba(0,0,0,.5); }
+html[data-theme='light'] .sec__head h2, html[data-theme='light'] .zoneHead { text-shadow: 0 1px 8px rgba(255,255,255,.7); }
+
 </style>
 </head>
 <body>
