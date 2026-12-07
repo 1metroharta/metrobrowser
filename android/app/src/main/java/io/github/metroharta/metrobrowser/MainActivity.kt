@@ -14,6 +14,7 @@ import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -29,6 +30,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.util.Base64
 import android.view.DragEvent
 import android.view.GestureDetector
 import android.view.Gravity
@@ -137,6 +139,9 @@ class MainActivity : Activity() {
     private var accountVerified = false
     private var accountName = ""
     private var accountAvatar = ""
+    private var accountPhoto = ""
+    private val PHOTO_PICK = 7412
+    private val MAX_TABS = 12
 
     private val groupColors = intArrayOf(
         Color.parseColor("#D8321F"),
@@ -517,6 +522,10 @@ class MainActivity : Activity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createTab(url: String?, select: Boolean = true, incognito: Boolean = false): Tab {
+        if (tabs.size >= MAX_TABS) {
+            toast("Слишком много вкладок — закройте лишние")
+            return activeTab ?: tabs[0]
+        }
         val webView = WebView(this)
         val tab = Tab(nextId++, webView, incognito = incognito, title = if (incognito) "Инкогнито" else "Главная страница")
         tabs.add(tab)
@@ -618,6 +627,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 tab.url = url ?: tab.url
                 tab.title = view.title?.takeIf { it.isNotBlank() } ?: if (isHome(tab.url)) "Главная страница" else tab.url.ifBlank { "Новая вкладка" }
+                injectSkin(view)
                 if (tab.url.startsWith("http")) {
                     if (!tab.incognito) {
                         addHistory(tab.url, tab.title)
@@ -704,6 +714,7 @@ class MainActivity : Activity() {
     }
 
     private fun selectTab(tab: Tab) {
+        if (!tabs.contains(tab)) return
         activeId = tab.id
         metroAiChip?.visibility = View.GONE
         tabs.forEach { it.webView.visibility = if (it.id == tab.id) View.VISIBLE else View.GONE }
@@ -713,6 +724,7 @@ class MainActivity : Activity() {
         updateTranslateTint()
         syncTranslateVisibility(tab)
         renderChips()
+        injectSkin(tab.webView)
         tab.webView.requestFocus()
     }
 
@@ -738,6 +750,37 @@ class MainActivity : Activity() {
         saveSession()
     }
 
+    private fun injectSkin(webView: WebView) {
+        val accent = String.format("#%06X", 0xFFFFFF and accentColor())
+        val accent2 = String.format("#%06X", 0xFFFFFF and blendAccent(accentColor()))
+        val skin = prefs.getString("ui_skin", "modern") ?: "modern"
+        val gradient = if (prefs.getBoolean("ui_grad", true)) "linear-gradient(120deg, $accent, $accent2)" else accent
+        val js = "(function(){var d=document.documentElement;d.dataset.skin='$skin';" +
+            "d.style.setProperty('--accent','$accent');d.style.setProperty('--accent-2','$accent2');" +
+            "d.style.setProperty('--accent-grad','$gradient');" +
+            "var b=document.querySelector('.search__go');if(b){b.style.background='$gradient';}})();"
+        try {
+            webView.evaluateJavascript(js, null)
+        } catch (error: Exception) {
+            /* страница ещё не готова */
+        }
+    }
+
+    private fun accentColor(): Int = prefs.getInt("ui_accent", getColor(R.color.red))
+
+    private fun blendAccent(color: Int): Int =
+        Color.rgb(
+            (Color.red(color) + 255) / 2,
+            (Color.green(color) + 200) / 2,
+            (Color.blue(color) + 60) / 2,
+        )
+
+    private fun applyUiSkin() {
+        applyChromeSurfaces()
+        renderChips()
+        tabs.forEach { injectSkin(it.webView) }
+    }
+
     private fun closeAllTabs() {
         tabs.toList().forEach { tab ->
             webContainer.removeView(tab.webView)
@@ -759,6 +802,11 @@ class MainActivity : Activity() {
     private fun tabUrlOrNull(tab: Tab?): String? {
         val url = tab?.url.orEmpty()
         return if (url.isBlank() || isHome(url)) null else url
+    }
+
+    private fun drawerSurface(): GradientDrawable = GradientDrawable().apply {
+        setColor(getColor(R.color.panel))
+        setStroke(dp(1), getColor(R.color.line))
     }
 
     private fun rounded(colorRes: Int, radius: Int, stroke: Boolean = false): GradientDrawable =
@@ -2526,6 +2574,7 @@ class MainActivity : Activity() {
         accountVerified = prefs.getBoolean("acc_verified", false)
         accountName = prefs.getString("acc_name", "").orEmpty()
         accountAvatar = prefs.getString("acc_avatar", "").orEmpty()
+        accountPhoto = prefs.getString("acc_photo", "").orEmpty()
         if (accountRefresh.isNotBlank()) refreshAccountState()
     }
 
@@ -2552,6 +2601,7 @@ class MainActivity : Activity() {
         accountVerified = false
         accountName = ""
         accountAvatar = ""
+        accountPhoto = ""
         prefs.edit()
             .remove("acc_token")
             .remove("acc_refresh")
@@ -2560,6 +2610,7 @@ class MainActivity : Activity() {
             .remove("acc_verified")
             .remove("acc_name")
             .remove("acc_avatar")
+            .remove("acc_photo")
             .apply()
     }
 
@@ -2658,14 +2709,9 @@ class MainActivity : Activity() {
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 background = rounded(R.color.soft, 18)
             }
-            card.addView(TextView(this).apply {
-                text = avatarGlyph()
-                textSize = if (accountAvatar.isBlank()) 18f else 23f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.ink))
-                layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) }
-                background = rounded(R.color.soft, 16)
-            })
+            val cardAvatar = avatarView(48, if (accountAvatar.isBlank()) 18f else 23f)
+            cardAvatar.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) }
+            card.addView(cardAvatar)
             val texts = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -2695,6 +2741,10 @@ class MainActivity : Activity() {
             root.addView(menuRow(R.drawable.ic_key, "Сменить пароль", "нужен старый пароль") {
                 dialog.dismiss()
                 showChangePassword()
+            })
+            root.addView(menuRow(R.drawable.ic_star, "Сменить аватар", "эмодзи или своё фото") {
+                dialog.dismiss()
+                showAvatarPicker()
             })
             if (!accountVerified) {
                 root.addView(menuRow(R.drawable.ic_globe, "Подтвердить e-mail", "пришлём письмо ещё раз") {
@@ -3043,34 +3093,17 @@ class MainActivity : Activity() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(9), dp(15), dp(20))
-            background = surface(26)
+            setPadding(dp(18), dp(18), dp(18), dp(20))
+            background = drawerSurface()
         }
-        root.addView(sheetHandle())
 
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        head.addView(FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(11) }
-            background = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat()
-                colors = intArrayOf(getColor(R.color.red), getColor(R.color.amber))
-                orientation = GradientDrawable.Orientation.TL_BR
-            }
-            addView(TextView(this@MainActivity).apply {
-                text = if (accountToken.isNotBlank()) avatarGlyph() else "M"
-                textSize = if (accountToken.isNotBlank() && accountAvatar.isNotBlank()) 22f else 19f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.panel))
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-            })
-        })
+        val headAvatar = avatarView(42, if (accountToken.isNotBlank() && accountAvatar.isNotBlank()) 22f else 19f)
+        headAvatar.layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(11) }
+        head.addView(headAvatar)
         val titles = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -3219,6 +3252,7 @@ class MainActivity : Activity() {
         tileRow(
             listOf(
                 tile(R.drawable.ic_plus, "Новая", R.color.ink) { dialog.dismiss(); createTab(null) },
+                tile(R.drawable.ic_text, "Стиль", R.color.violet) { dialog.dismiss(); showCustomize() },
                 tile(R.drawable.ic_square_tabs, "Вкладки", R.color.ink) { dialog.dismiss(); showTabs() },
                 tile(R.drawable.ic_history, "История", R.color.blue) { dialog.dismiss(); showHistory() },
                 tile(R.drawable.ic_star, "Закладки", R.color.amber) { dialog.dismiss(); showBookmarks() },
@@ -3272,13 +3306,275 @@ class MainActivity : Activity() {
         scroll.addView(root)
         dialog.setContentView(scroll)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setGravity(Gravity.BOTTOM)
+        dialog.window?.setGravity(Gravity.END or Gravity.TOP)
+        dialog.window?.setWindowAnimations(R.style.MetroDrawerAnim)
+        dialog.setCanceledOnTouchOutside(true)
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.86f).toInt().coerceIn(dp(300), dp(460)),
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+    }
+
+    /* ── Аватар ─────────────────────────────────────────── */
+
+    private fun avatarView(size: Int, emojiSize: Float): View {
+        val holder = FrameLayout(this)
+        holder.background = rounded(R.color.soft, 16)
+        val bitmap = accountPhotoBitmap()
+        if (bitmap != null) {
+            holder.addView(ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(dp(size), dp(size))
+            })
+        } else {
+            holder.addView(TextView(this).apply {
+                text = if (accountToken.isNotBlank()) avatarGlyph() else "M"
+                textSize = emojiSize
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.ink))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            })
+        }
+        return holder
+    }
+
+    private fun accountPhotoBitmap(): Bitmap? {
+        if (accountPhoto.isBlank()) return null
+        return try {
+            val raw = accountPhoto.substringAfter(",", accountPhoto)
+            val bytes = Base64.decode(raw, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (error: Exception) {
+            null
+        }
+    }
+
+    private fun showAvatarPicker() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = surface(24)
+        }
+        root.addView(sheetHeader("Аватар", "Metro ID") { dialog.dismiss() })
+
+        if (accountPhoto.isNotBlank()) {
+            val preview = accountPhotoBitmap()
+            if (preview != null) {
+                root.addView(ImageView(this).apply {
+                    setImageBitmap(preview)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        topMargin = dp(6)
+                        bottomMargin = dp(10)
+                    }
+                    background = rounded(R.color.soft, 20)
+                })
+            }
+        }
+
+        val choices = listOf("🦕", "🤖", "🚇", "🐱", "🚀", "🦊", "🐼", "🦉")
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        choices.forEachIndexed { index, emoji ->
+            val chip = TextView(this).apply {
+                text = emoji
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setPadding(0, dp(8), 0, dp(8))
+                background = rounded(if (emoji == accountAvatar) R.color.soft else R.color.panel, 14)
+                setOnClickListener {
+                    accountAvatar = emoji
+                    accountPhoto = ""
+                    prefs.edit().putString("acc_photo", "").apply()
+                    saveProfileLocal(accountName, emoji)
+                    pushAvatar(emoji, "")
+                    toast("Аватар обновлён")
+                    renderChips()
+                    dialog.dismiss()
+                }
+            }
+            row.addView(
+                chip,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (index < choices.size - 1) marginEnd = dp(4)
+                },
+            )
+        }
+        root.addView(row)
+
+        root.addView(menuRow(R.drawable.ic_share, "Загрузить фото", "сожмём до 180×180") {
+            dialog.dismiss()
+            pickAccountPhoto()
+        })
+        if (accountPhoto.isNotBlank()) {
+            root.addView(menuRow(R.drawable.ic_trash, "Убрать фото", accent = R.color.red) {
+                accountPhoto = ""
+                prefs.edit().putString("acc_photo", "").apply()
+                pushAvatar(accountAvatar, "")
+                toast("Фото убрано")
+                renderChips()
+                dialog.dismiss()
+            })
+        }
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
         safeShow(dialog)
         dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(280)),
-            (resources.displayMetrics.heightPixels * 0.66f).toInt(),
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
+    }
+
+    private fun pushAvatar(avatar: String, photo: String) {
+        if (accountToken.isBlank() || accountUid.isBlank()) {
+            toast("Войдите, чтобы сохранить профиль")
+            return
+        }
+        Thread {
+            FirebaseAccount.saveProfile(
+                accountToken,
+                accountUid,
+                accountEmail,
+                accountName.ifBlank { accountEmail.substringBefore("@") },
+                avatar,
+            )
+            if (photo.isNotBlank()) FirebaseAccount.saveProfilePhoto(accountToken, accountUid, photo)
+            runOnUiThread { toast("Профиль сохранён") }
+        }.start()
+    }
+
+    private fun pickAccountPhoto() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
+        try {
+            startActivityForResult(intent, PHOTO_PICK)
+        } catch (error: Exception) {
+            toast("Не удалось открыть галерею")
+        }
+    }
+
+    /* ── Кастомизация ───────────────────────────────────── */
+
+    private fun showCustomize() {
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(18))
+            background = surface(24)
+        }
+        root.addView(sheetHeader("Кастомизация", "цвет, градиент и фон") { dialog.dismiss() })
+
+        root.addView(sectionLabel("ЦВЕТ"))
+        val presets = listOf(
+            "Метро" to "#D8321F", "Океан" to "#0F7BD6", "Ночь" to "#7B6CFF",
+            "Лес" to "#1F8A53", "Сакура" to "#E8547F", "Закат" to "#F2622E",
+            "Лаванда" to "#8A6CF0", "Кибер" to "#F51D8C", "Кофе" to "#8A5A34",
+            "Арктика" to "#3F8FD6",
+        )
+        presets.chunked(5).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEachIndexed { index, pair ->
+                val color = try {
+                    Color.parseColor(pair.second)
+                } catch (error: Exception) {
+                    getColor(R.color.red)
+                }
+                val chip = TextView(this).apply {
+                    text = pair.first
+                    textSize = 9.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(10), 0, dp(10))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(12).toFloat()
+                        setColor(color)
+                    }
+                    setOnClickListener {
+                        prefs.edit().putInt("ui_accent", color).apply()
+                        applyUiSkin()
+                        dialog.dismiss()
+                        toast("Цвет «" + pair.first + "»")
+                    }
+                }
+                row.addView(
+                    chip,
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (index < chunk.size - 1) marginEnd = dp(4)
+                    },
+                )
+            }
+            root.addView(
+                row,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(5) },
+            )
+        }
+
+        root.addView(sectionLabel("ОФОРМЛЕНИЕ"))
+        root.addView(
+            menuCard(
+                listOf(
+                    toggleRow(
+                        R.drawable.ic_desktop,
+                        "Тема «2009»",
+                        "стекло и глянец прошлой эпохи",
+                        (prefs.getString("ui_skin", "modern") ?: "modern") == "2009",
+                        R.color.blue,
+                    ) { on ->
+                        prefs.edit().putString("ui_skin", if (on) "2009" else "modern").apply()
+                        applyUiSkin()
+                        toast(if (on) "Тема «2009» включена" else "Современный вид")
+                    },
+                    toggleRow(
+                        R.drawable.ic_text,
+                        "Градиенты",
+                        "перелив цвета на кнопках главной",
+                        prefs.getBoolean("ui_grad", true),
+                        R.color.amber,
+                    ) { on ->
+                        prefs.edit().putBoolean("ui_grad", on).apply()
+                        applyUiSkin()
+                    },
+                    menuRow(R.drawable.ic_home, "Фон главной", "своё фото или готовые обои", accent = R.color.green) {
+                        dialog.dismiss()
+                        openHomeWallpapers()
+                    },
+                    menuRow(R.drawable.ic_trash, "Сбросить оформление", "вернуть исходные цвета", accent = R.color.red) {
+                        prefs.edit().remove("ui_accent").remove("ui_skin").remove("ui_grad").apply()
+                        applyUiSkin()
+                        dialog.dismiss()
+                        toast("Оформление сброшено")
+                    },
+                ),
+            ),
+        )
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
+        safeShow(dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+    }
+
+    private fun openHomeWallpapers() {
+        val tab = activeTab ?: return
+        if (!isHome(tab.url)) {
+            toast("Сначала откройте главную страницу")
+            return
+        }
+        tab.webView.evaluateJavascript("document.getElementById('wallBtn').click()", null)
     }
 
     /* ── Параметры ───────────────────────────────────────── */
@@ -3286,6 +3582,7 @@ class MainActivity : Activity() {
     private fun themeLabel(): String = when (prefs.getString("theme", "system")) {
         "light" -> "светлая"
         "dark" -> "тёмная"
+        "2009" -> "2009 theme"
         else -> "как в системе"
     }
 
@@ -3306,6 +3603,19 @@ class MainActivity : Activity() {
                     menuRow(R.drawable.ic_settings, "Тема", themeLabel(), accent = R.color.violet) {
                         dialog.dismiss()
                         pickTheme()
+                    },
+                    menuRow(R.drawable.ic_text, "Кастомизация", "цвет, градиент и фон", accent = R.color.indigo) {
+                        dialog.dismiss()
+                        showCustomize()
+                    },
+                    menuRow(
+                        R.drawable.ic_desktop,
+                        "2009 theme",
+                        if ((prefs.getString("ui_skin", "modern") ?: "modern") == "2009") "включена" else "стекло и глянец",
+                        accent = R.color.blue,
+                    ) {
+                        dialog.dismiss()
+                        showCustomize()
                     },
                     toggleRow(
                         R.drawable.ic_desktop,
@@ -3641,6 +3951,21 @@ class MainActivity : Activity() {
                 },
             )
         }
+        rows.add(
+            menuRow(
+                R.drawable.ic_desktop,
+                "Версия для ПК",
+                if (desktopMode) "включена: сайты как на компьютере" else "показать сайт как на компьютере",
+                accent = R.color.blue,
+            ) {
+                desktopMode = !desktopMode
+                prefs.edit().putBoolean("desktop", desktopMode).apply()
+                tabs.forEach { configure(it.webView, it) }
+                activeTab?.webView?.reload()
+                toast(if (desktopMode) "Версия для ПК включена" else "Мобильная версия сайтов")
+                dialog.dismiss()
+            },
+        )
         rows.add(
             menuRow(
                 R.drawable.ic_trash,
@@ -4752,8 +5077,38 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun handlePhotoResult(resultCode: Int, data: Intent?) {
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            val input = contentResolver.openInputStream(uri) ?: return
+            val original = BitmapFactory.decodeStream(input)
+            input.close()
+            if (original == null) {
+                toast("Не удалось прочитать фото")
+                return
+            }
+            val scaled = Bitmap.createScaledBitmap(original, 180, 180, true)
+            val out = java.io.ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+            val base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            accountPhoto = "data:image/jpeg;base64,$base64"
+            prefs.edit().putString("acc_photo", accountPhoto).apply()
+            pushAvatar(accountAvatar, accountPhoto)
+            toast("Фото профиля обновлено")
+            showAccountSheet()
+        } catch (error: Exception) {
+            toast("Не удалось обработать фото")
+        }
+    
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == PHOTO_PICK) {
+            handlePhotoResult(resultCode, data)
+            return
+        }
         if (requestCode != REQ_FILE) {
             super.onActivityResult(requestCode, resultCode, data)
             return

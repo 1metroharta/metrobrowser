@@ -488,10 +488,11 @@ final class BrowserViewController: UIViewController {
     }
 
     private func showUpdateCenter() {
-        let rawVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.3.4"
+        let rawVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.3.7"
         let current: String
         switch rawVersion {
         case "1.5.3.4": current = "B1.5.3.4"
+        case "1.5.3.7": current = "B1.5.3.7"
         case "1.5.3.2": current = "B1.5.3.2"
         default: current = rawVersion
         }
@@ -648,7 +649,7 @@ final class BrowserViewController: UIViewController {
             CornerMenu.Item(title: "Поделиться", glyph: "↗") { [weak self] in self?.sharePage() },
             CornerMenu.Item(title: "О браузере", glyph: "i") { [weak self] in self?.showAbout() },
         ]
-        present(CornerMenu(items: items, version: "B1.5.3.4"), animated: true)
+        present(CornerMenu(items: items, version: "B1.5.3.7"), animated: true)
     }
 
     @objc private func tabsTapped() {

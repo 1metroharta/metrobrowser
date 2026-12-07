@@ -6,6 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const extensions = require('./extensions');
 
+/* Запас памяти для интерфейса: много вкладок не должны валить процесс. */
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=2048');
+
 const APP_DIR = path.join(__dirname, '..', 'app');
 const isDev = !app.isPackaged;
 const MIN_WIDTH = 820;
@@ -99,6 +102,21 @@ function createWindow() {
   mainWindow.on('close', () => saveWindowState(mainWindow));
   mainWindow.on('closed', () => {
     mainWindow = null;
+  });
+
+  /* Если упал сам интерфейс браузера — возвращаем окно к жизни,
+     а не оставляем белый экран. Вкладки восстанавливаются из сессии. */
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    if (details && details.reason === 'clean-exit') return;
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.reload();
+    }, 500);
+  });
+
+  /* Зависание интерфейса: предупреждаем и даём шанс восстановиться. */
+  mainWindow.on('unresponsive', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.forcefullyCrashRenderer();
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -195,10 +213,15 @@ app.on('web-contents-created', (_event, contents) => {
       const url = contents.getURL();
       send('mb:webview-crashed', { url });
       if (!url || url === 'about:blank') return;
+      /* Не больше трёх перезапусков на вкладку: иначе тяжёлый сайт
+         бесконечно роняет процесс и браузер выглядит зависшим. */
+      contents.__mbCrashes = Number(contents.__mbCrashes || 0) + 1;
+      if (contents.__mbCrashes > 3) return;
+      const delay = 600 * contents.__mbCrashes;
       setTimeout(() => {
         if (contents.isDestroyed()) return;
         contents.loadURL(url).catch(() => {});
-      }, 600);
+      }, delay);
     });
 
     contents.setWindowOpenHandler(({ url }) => {

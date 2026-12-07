@@ -9,11 +9,12 @@
 
   /* ?v= — чтобы после обновления браузер не держал старые скрипты в кэше. */
   const parts = [
-    './js/core.js?v=41',
-    './js/vault.js?v=41',
-    './js/ui.js?v=41',
-    './js/ai.js?v=41',
-    './js/account.js?v=41',
+    './js/core.js?v=47',
+    './js/vault.js?v=47',
+    './js/ui.js?v=47',
+    './js/ai.js?v=47',
+    './js/account.js?v=47',
+    './js/customize.js?v=47',
   ];
 
   function load(src) {

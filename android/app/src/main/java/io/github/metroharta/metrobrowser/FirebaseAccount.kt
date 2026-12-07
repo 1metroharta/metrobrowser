@@ -150,6 +150,18 @@ object FirebaseAccount {
         return call(url, payload, "PATCH")
     }
 
+    /* Фото профиля отдельным полем: правила базы разрешают до 260 000
+       символов, сжатый аватар 180×180 занимает в разы меньше. */
+    fun saveProfilePhoto(idToken: String, uid: String, photo: String): Result {
+        if (idToken.isBlank() || uid.isBlank()) return Result(false, null, "Нужен вход в аккаунт")
+        val url = "$DB_URL/users/$uid.json?auth=" + URLEncoder.encode(idToken, "UTF-8")
+        val payload = JSONObject().apply {
+            put("photo", photo)
+            put("updatedAt", System.currentTimeMillis())
+        }
+        return call(url, payload, "PATCH")
+    }
+
     fun loadProfile(idToken: String, uid: String): Result {
         if (idToken.isBlank() || uid.isBlank()) return Result(false, null, "Нужен вход в аккаунт")
         val url = "$DB_URL/users/$uid.json?auth=" + URLEncoder.encode(idToken, "UTF-8")
