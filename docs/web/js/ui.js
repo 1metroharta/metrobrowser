@@ -20,21 +20,39 @@
 
   /* ── Верхняя панель ────────────────────────────────────── */
 
+  /* Одна разметка на телефон и компьютер: иконка, название и крестик.
+     На телефоне остаётся только иконка (CSS), на ПК видно название и «×».
+     Клик по крестику закрывает вкладку и не выбирает её. */
   ui.renderTabs = () => {
     if (el.tabStrip) {
       el.tabStrip.innerHTML = '';
       for (const tab of MB.tabs.values()) {
-        const node = document.createElement('button');
-        node.type = 'button';
+        const node = document.createElement('div');
         node.className = `tabIcon${tab.id === MB.activeId() ? ' is-active' : ''}${tab.private ? ' is-private' : ''}`;
         node.dataset.tabId = String(tab.id);
+        node.setAttribute('role', 'tab');
+        node.setAttribute('aria-selected', tab.id === MB.activeId() ? 'true' : 'false');
+        node.tabIndex = 0;
         node.title = `${tab.title || MB.HOME_TITLE} — потяните вниз, чтобы закрыть`;
-        node.innerHTML = tab.url ? faviconMarkup(tab) : homeGlyph;
+        node.innerHTML = `<span class="tabIcon__art">${tab.url ? faviconMarkup(tab) : homeGlyph}</span>` +
+          `<span class="tabIcon__label">${esc(tab.title || MB.HOME_TITLE)}</span>` +
+          `<span class="tabIcon__x" role="button" tabindex="-1" data-close-tab="${tab.id}" aria-label="Закрыть вкладку">✕</span>`;
         if (tab.loading) node.insertAdjacentHTML('beforeend', '<span class="tabIcon__dot"></span>');
         node.addEventListener('click', (event) => {
           if (node.dataset.dragged === '1') return;
+          if (event.target.closest('[data-close-tab]')) {
+            event.stopPropagation();
+            MB.closeTab(tab.id);
+            return;
+          }
           if (event.detail && event.detail > 1) return;
           MB.selectTab(tab.id);
+        });
+        node.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            MB.selectTab(tab.id);
+          }
         });
         node.addEventListener('auxclick', (event) => {
           if (event.button === 1) MB.closeTab(tab.id);
@@ -44,7 +62,9 @@
       }
     }
 
-    if (el.tabStrip) el.tabStrip.hidden = MB.tabs.size < 2;
+    if (el.tabStrip) el.tabStrip.hidden = MB.tabs.size < 1;
+    const tabsCount = document.getElementById('tabsBtnCount');
+    if (tabsCount) tabsCount.textContent = String(MB.tabs.size);
 
     const tab = MB.activeTab();
     const home = tab && !tab.url;
@@ -75,6 +95,7 @@
 
     node.addEventListener('pointerdown', (event) => {
       if (event.button !== undefined && event.button !== 0) return;
+      if (event.target.closest && event.target.closest('[data-close-tab]')) return;
       startY = event.clientY;
       startX = event.clientX;
       active = true;
@@ -813,8 +834,12 @@
     if (!el.menuSheet) return;
     menuOpen = true;
     el.menuSheet.hidden = false;
+    el.menuSheet.classList.add('is-open');
+    document.documentElement.classList.add('menu-open');
     el.menu?.setAttribute('aria-expanded', 'true');
     el.menuPanel.classList.remove('is-closing');
+    /* Фокус в панель — чтобы Esc и Tab работали сразу. */
+    setTimeout(() => el.menuPanel.querySelector('.menu__x')?.focus({ preventScroll: true }), 40);
     if (el.menuHint) el.menuHint.textContent = MB.activeTab()?.url
       ? `Текущая страница: ${MB.hostOf(MB.activeTab().url)}`
       : 'Нажмите вне меню — закроется';
@@ -824,12 +849,14 @@
     if (!el.menuSheet || !menuOpen) return;
     menuOpen = false;
     el.menu?.setAttribute('aria-expanded', 'false');
+    el.menuSheet.classList.remove('is-open');
+    document.documentElement.classList.remove('menu-open');
     el.menuPanel.classList.add('is-closing');
     setTimeout(() => {
       if (menuOpen) return;
       el.menuSheet.hidden = true;
       el.menuPanel.classList.remove('is-closing');
-    }, 210);
+    }, 240);
   };
 
   ui.toggleMenu = () => (menuOpen ? ui.closeMenu() : ui.openMenu());
@@ -852,7 +879,12 @@
     keys: 'Горячие клавиши',
     privacy: 'Конфиденциальность',
     start: 'Стартовая страница',
+    customize: 'Кастомизация',
+    theme2009: '2009 theme',
   };
+
+  /* Панели из app/js/customize.js добавляются сюда и не требуют правки ядра. */
+  ui.panelRenderers = ui.panelRenderers || {};
 
   ui.openPanel = (name) => {
     if (!el.panelDialog) return;
@@ -886,6 +918,7 @@
     else if (name === 'keys') renderKeys();
     else if (name === 'privacy') renderPrivacy();
     else if (name === 'start') renderStart();
+    else if (ui.panelRenderers && ui.panelRenderers[name]) ui.panelRenderers[name]();
   };
 
   ui.refreshPanel = () => {
@@ -1048,6 +1081,8 @@
         <div class="setRow setRow--col"><span class="setRow__label"><b>Тема</b><small>светлая, тёмная или как в системе</small></span>${themeSeg()}</div>
         ${switchRow('Жидкое стекло', 'прозрачные панели и жидкие рамки', 'glass', MB.settings.glass)}
         ${switchRow('Анимации', 'плавные переходы и появление панелей', 'animations', MB.settings.animations)}
+        <button class="setRow" type="button" data-open-panel="customize"><span class="setRow__label"><b>Кастомизация</b><small>цвета, градиент, фон и шрифт</small></span><span class="setRow__value">›</span></button>
+        <button class="setRow" type="button" data-open-panel="theme2009"><span class="setRow__label"><b>2009 theme</b><small>${MB.settings.custom?.skin === '2009' ? 'включена' : 'стекло и глянец прошлой эпохи'}</small></span><span class="setRow__value">›</span></button>
       </div>
       <div class="settingsGroup">
         <h3>Главная страница</h3>
@@ -1774,6 +1809,7 @@
       <label class="setRow"><span class="setRow__label"><b>Кэш адресов</b><small>${counts.cache} адресов в подсказках</small></span><span class="switch"><input type="checkbox" data-part="cache" checked><i></i></span></label>
       <label class="setRow"><span class="setRow__label"><b>Загрузки</b><small>${counts.downloads} в списке (файлы на диске остаются)</small></span><span class="switch"><input type="checkbox" data-part="downloads"><i></i></span></label>
       <label class="setRow"><span class="setRow__label"><b>Избранное</b><small>${counts.bookmarks} страниц</small></span><span class="switch"><input type="checkbox" data-part="bookmarks"><i></i></span></label>
+      <button class="setRow" type="button" data-desktop-version><span class="setRow__label"><b>Версия для ПК</b><small>${MB.activeTab()?.desktop ? 'включена для этой вкладки: сайт как на компьютере' : 'показать сайт так, как он выглядит на компьютере'}</small></span><span class="setRow__value">${MB.activeTab()?.desktop ? 'вкл' : 'выкл'}</span></button>
       <button class="dangerBtn" type="button" data-clear-run>Удалить выбранное</button>
       <button class="setRow" type="button" data-clear-all><span class="setRow__label"><b>Удалить всё сразу</b><small>журнал, кэш адресов, сессия и список загрузок</small></span><span class="setRow__value">›</span></button>`;
 
@@ -1802,6 +1838,12 @@
 
     el.panelBody.querySelector('[data-clear-all]')?.addEventListener('click', () => {
       MB.clearSiteData();
+      renderPanel('clear');
+    });
+
+    /* «Версия для ПК» на телефоне: сайт открывается как на компьютере. */
+    el.panelBody.querySelector('[data-desktop-version]')?.addEventListener('click', () => {
+      MB.toggleDesktopSite();
       renderPanel('clear');
     });
   };
@@ -2075,9 +2117,11 @@
         </div>
         <p class="sheet__text">Проверка идёт по очереди через несколько адресов (GitHub, GitHub Pages, jsDelivr). Ни один не ответил — проверьте интернет или повторите через минуту.</p>
         <div class="updateActions">
-          <button class="primary" type="button" data-update-retry>Проверить снова</button>
+          <button class="primary" type="button" data-update-direct>Скачать установщик вручную</button>
+          <button class="secondary" type="button" data-update-retry>Проверить снова</button>
           <button class="secondary" type="button" data-update-page>Открыть страницу загрузок</button>
         </div>
+        <p class="sheet__text">Если автообновление не сработало: скачайте установщик вручную, закройте браузер и запустите его. Настройки, вкладки и пароли сохранятся.</p>
         ${updateDiagnostics(result)}`;
       hideMenuUpdate();
       return;
@@ -2294,6 +2338,16 @@
       ui.openPanel('clear');
       return;
     }
+    if (action === 'customize') {
+      ui.closeMenu();
+      ui.openPanel('customize');
+      return;
+    }
+    if (action === 'theme2009') {
+      ui.closeMenu();
+      ui.openPanel('theme2009');
+      return;
+    }
     if (action === 'extensions') {
       ui.closeMenu();
       ui.openPanel('extensions');
@@ -2360,6 +2414,7 @@
     });
     document.getElementById('toolbarMenu')?.addEventListener('click', () => ui.toggleMenu());
     el.tabChip?.addEventListener('click', ui.openTabs);
+    document.getElementById('tabsBtn')?.addEventListener('click', ui.openTabs);
 
     el.back?.addEventListener('click', () => MB.activeTab()?.view?.goBack());
     el.forward?.addEventListener('click', () => MB.activeTab()?.view?.goForward());
@@ -2500,6 +2555,10 @@
       }
       if (event.target.closest('[data-update-retry]')) ui.openUpdateCenter();
       if (event.target.closest('[data-update-page]')) openUrl(el.updateBody.dataset.page || MB.UPDATE_PAGE);
+      if (event.target.closest('[data-update-direct]')) {
+        const direct = MB.detectPlatform().kind === 'android' ? MB.UPDATE_APK : MB.UPDATE_SETUP;
+        openUrl(direct);
+      }
       if (event.target.closest('[data-update-portable]') && lastUpdate?.portable) openUrl(lastUpdate.portable);
     });
 
@@ -2704,6 +2763,18 @@
   MB.applyTheme();
   MB.applyGlass();
   document.documentElement.dataset.animations = MB.settings.animations ? 'on' : 'off';
+
+  /* Компьютерная раскладка: без нижней панели, с полосой вкладок
+     и маленькой кнопкой «все вкладки». В приложении она всегда включена,
+     в браузере — на широком окне. */
+  const shellQuery = window.matchMedia('(min-width: 781px)');
+  const syncShell = () => {
+    const pc = MB.IS_APP || shellQuery.matches;
+    document.documentElement.classList.toggle('is-pc', pc);
+  };
+  syncShell();
+  if (shellQuery.addEventListener) shellQuery.addEventListener('change', syncShell);
+  else if (shellQuery.addListener) shellQuery.addListener(syncShell);
   bindUi();
   MB.bindDownloads();
   ui.renderBookmarksBar();

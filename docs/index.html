@@ -14,8 +14,8 @@
 <meta property="og:description" content="Браузер проекта Metro. Жидкое стекло, обои и MetroSearch. Windows, Android, iOS.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="./icon-512.png">
-<link rel="stylesheet" href="./styles.css?v=31">
-<meta property="version" content="B1.5.3.4">
+<link rel="stylesheet" href="./styles.css?v=48">
+<meta property="version" content="B1.5.3.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Metrobrowser">
@@ -29,7 +29,7 @@
   <a class="logo" href="./">
     <img src="./icon-192.png" alt="" width="30" height="30">
     <span>Metro<b>browser</b></span>
-    <i class="ver">B1.5.3.4 beta</i>
+    <i class="ver">B1.5.3.7 beta</i>
   </a>
   <nav class="topbar__nav">
     <a href="#whatsnew">Что нового</a>
@@ -53,7 +53,7 @@
     </div>
     <div class="hero__grid">
       <div class="hero__text reveal">
-        <p class="eyebrow"><span class="dot dot--red pulse"></span> Проект Metro · бета B1.5.3.4</p>
+        <p class="eyebrow"><span class="dot dot--red pulse"></span> Проект Metro · бета B1.5.3.7</p>
         <h1>Браузер,<br>который знает<br><em>дорогу</em></h1>
         <p class="lede">
           Живые обои на главной, жидкое стекло на панелях и вкладки-папки — всё, чтобы интернет
@@ -117,9 +117,9 @@
 
   <section class="section" id="whatsnew">
     <header class="section__head reveal">
-      <p class="eyebrow"><span class="dot"></span> Бета B1.5.3.4</p>
+      <p class="eyebrow"><span class="dot"></span> Бета B1.5.3.7</p>
       <h2>Что нового</h2>
-      <p>Главное в бете — менеджер паролей: записи хранятся только на устройстве, зашифрованы AES-256-GCM и открываются одним мастер-паролем. Заодно починили тестовый режим: страницы снова открываются в веб-версии, есть режим «Страница» и читаемый «Текст». Плюс поиск по вкладкам, калькулятор в адресной строке и генератор надёжных паролей.</p>
+      <p>Главное в этой бете — кастомизация: палитры, свой цвет, градиент кнопок, фото на фон и тема «2009» со стеклом и глянцем. На компьютере переделана вся оболочка: вкладки с названием и крестиком, маленькая кнопка «все вкладки», никакой нижней панели и настоящая обновляемая версия. Меню теперь выезжает справа на всех платформах. И главное — исправлены падения при большом числе вкладок и двойном нажатии.</p>
     </header>
 
     <div class="showcase">
@@ -130,9 +130,9 @@
           <span class="art-wallpaper__hill h2"></span>
           <span class="art-wallpaper__glass"><i></i><i></i><i></i></span>
         </div>
-        <h3>Обои, которые живут</h3>
-        <p>25 фотографий из коллекции MetroSearch: природа, небо, города. Своё фото — с историей загрузок, размытие до 40% и смена обоев каждый день.</p>
-        <ul class="ticks"><li>параллакс и блики</li><li>тема подстраивается под обои</li><li>свои картинки в кэше</li></ul>
+        <h3>Кастомизация целиком</h3>
+        <p>14 палитр, свои цвета, угол градиента, скругления, плотность, шрифт и своё фото на фон. Всё меняется сразу и в браузере, и на главной.</p>
+        <ul class="ticks"><li>палитры и свой цвет</li><li>градиент кнопок</li><li>своё фото на фон</li></ul>
       </article>
 
       <article class="showcase__big tilt reveal">
@@ -141,15 +141,30 @@
           <span class="art-glass__tile"><i></i><i></i><i></i><i></i></span>
           <span class="art-glass__blur"></span>
         </div>
-        <h3>Жидкое стекло</h3>
-        <p>Полупрозрачные панели с искажением по краям и светлой кромкой-рамкой — как в системе, только на всех элементах главной и всего браузера. По умолчанию включено на Apple.</p>
-        <ul class="ticks"><li>жидкие рамки</li><li>искажение краёв</li><li>переключатель в меню</li></ul>
+        <h3>Тема «2009»</h3>
+        <p>Стекло, глянцевые кнопки, строгие вкладки и голубые окна — узнаваемая эпоха Vista и семёрки, но без чужих названий. Пять оттенков стекла и один переключатель.</p>
+        <ul class="ticks"><li>стекло и глянец</li><li>5 оттенков</li><li>и на ПК, и на телефоне</li></ul>
       </article>
 
       <article class="showcase__card tilt reveal">
         <span class="showcase__icon">▢</span>
-        <h3>Квадратные вкладки</h3>
-        <p>Иконки вкладок в верхней панели — картинки, а не буквы. Потяните иконку вниз, чтобы закрыть.</p>
+        <h3>Вкладки для ПК</h3>
+        <p>На компьютере у вкладки есть название и крестик, а если их много — текст сужается, но крестик остаётся. Маленькая кнопка «все вкладки» — рядом.</p>
+      </article>
+      <article class="showcase__card tilt reveal">
+        <span class="showcase__icon">⇥</span>
+        <h3>Меню справа</h3>
+        <p>Панель выезжает справа и плавно раскрывается влево. Клик в любую сторону — и она уезжает обратно. Размытие фона осталось.</p>
+      </article>
+      <article class="showcase__card tilt reveal">
+        <span class="showcase__icon">✦</span>
+        <h3>Смена аватара</h3>
+        <p>Выбрали кошечку случайно? В профиле Metro ID теперь можно поставить любой эмодзи или своё фото — на телефоне и на компьютере.</p>
+      </article>
+      <article class="showcase__card tilt reveal">
+        <span class="showcase__icon">⛨</span>
+        <h3>Стабильность</h3>
+        <p>Открывайте хоть двадцать вкладок: процессы ограничены, фоновая память освобождается, а падение одной вкладки не роняет браузер.</p>
       </article>
       <article class="showcase__card tilt reveal">
         <span class="showcase__icon">▦</span>
@@ -181,6 +196,32 @@
         <h3>Тест-режим снова работает</h3>
         <p>Веб-версия открывает настоящую страницу в рамке, а если сайт запрещает встраивание — переключается на чистый текст. Без внешних ключей и подписок.</p>
       </article>
+    </div>
+  </section>
+
+  <section class="section section--customize" id="customize">
+    <header class="section__head reveal">
+      <p class="eyebrow"><span class="dot dot--red"></span> B1.5.3.7</p>
+      <h2>Настрой под себя</h2>
+      <p>Интерфейс собирается из простых вещей: цвет, градиент, фон и форма. Ниже — палитры из браузера; в приложении рядом с ними стоят ползунки и загрузка фото.</p>
+    </header>
+    <div class="palette reveal">
+      <span class="palette__chip" style="--c:#e23a1e;--c2:#f5b300"><i></i><b>Метро</b></span>
+      <span class="palette__chip" style="--c:#0f7bd6;--c2:#37c6e6"><i></i><b>Океан</b></span>
+      <span class="palette__chip" style="--c:#7b6cff;--c2:#39d0ff"><i></i><b>Ночь</b></span>
+      <span class="palette__chip" style="--c:#1f8a53;--c2:#a9d43a"><i></i><b>Лес</b></span>
+      <span class="palette__chip" style="--c:#e8547f;--c2:#f7a8bd"><i></i><b>Сакура</b></span>
+      <span class="palette__chip" style="--c:#f2622e;--c2:#ffb25c"><i></i><b>Закат</b></span>
+      <span class="palette__chip" style="--c:#8a6cf0;--c2:#d3a7f5"><i></i><b>Лаванда</b></span>
+      <span class="palette__chip" style="--c:#f51d8c;--c2:#29e7ff"><i></i><b>Кибер</b></span>
+      <span class="palette__chip" style="--c:#8a5a34;--c2:#d9a86a"><i></i><b>Кофе</b></span>
+      <span class="palette__chip" style="--c:#3f8fd6;--c2:#bfe6ff"><i></i><b>Арктика</b></span>
+    </div>
+    <div class="customGrid">
+      <article class="customCard reveal"><b>Градиент</b><p>Угол и два цвета. Кнопки, значок поиска и полосы прогресса переливаются.</p></article>
+      <article class="customCard reveal"><b>Свой фон</b><p>Фото сжимается до 1920×1200 в браузере и хранится только на устройстве.</p></article>
+      <article class="customCard reveal"><b>Форма</b><p>Скругления от 0 до 26 px и две плотности — свободная и компактная.</p></article>
+      <article class="customCard reveal"><b>Шрифт</b><p>Пять наборов: система, гуманист, книга, круглый и моно.</p></article>
     </div>
   </section>
 
@@ -240,7 +281,7 @@
 
   <section class="section section--ext" id="extensions">
     <header class="section__head reveal">
-      <p class="eyebrow"><span class="dot"></span> Ещё в B1.5.3.4</p>
+      <p class="eyebrow"><span class="dot"></span> Ещё в B1.5.3.7</p>
       <h2>Расширения Chrome</h2>
       <p>Теперь Metrobrowser умеет ставить расширения из Chrome Web Store и из файла <code>.crx</code>. Управление — в отдельной вкладке «Расширения»: включить, выключить или удалить в один клик.</p>
     </header>
@@ -274,7 +315,7 @@
         <header>
           <span class="dl__badge">Windows</span>
           <h3>Metrobrowser для Windows</h3>
-          <p class="dl__size">Windows 10/11 · x64 · версия B1.5.3.4 · установщик и портативная версия</p>
+          <p class="dl__size">Windows 10/11 · x64 · версия B1.5.3.7 · установщик и портативная версия</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe">Скачать .exe</a>
@@ -287,7 +328,7 @@
         <header>
           <span class="dl__badge dl__badge--linux">Linux</span>
           <h3>Metrobrowser для Linux</h3>
-          <p class="dl__size">AppImage · x86_64 и arm64 · версия B1.5.3.4 · без установки</p>
+          <p class="dl__size">AppImage · x86_64 и arm64 · версия B1.5.3.7 · без установки</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" data-linux-download href="https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage">Скачать AppImage</a>
@@ -300,7 +341,7 @@
         <header>
           <span class="dl__badge">Android</span>
           <h3>Metrobrowser для Android</h3>
-          <p class="dl__size">Android 8.0+ · версия B1.5.3.4 · APK с постоянной подписью: обновления ставятся поверх</p>
+          <p class="dl__size">Android 8.0+ · версия B1.5.3.7 · APK с постоянной подписью: обновления ставятся поверх</p>
         </header>
         <div class="dl__actions">
           <a class="btn btn--primary btn--sm" href="https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk">Скачать .apk</a>

@@ -1,13 +1,13 @@
 /* Metrobrowser — офлайн-оболочка сайта и стартовой страницы */
 
-const CACHE = 'metrobrowser-site-b1.5.3.4';
+const CACHE = 'metrobrowser-site-b1.5.3.7';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
-  './styles.css?v=31',
+  './styles.css?v=48',
   './app.js',
-  './app.js?v=23',
+  './app.js?v=47',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -58,19 +58,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  /* Сначала кэш (мгновенно), затем тихое обновление из сети:
+     после выпуска новой версии старые файлы не застревают навсегда. */
   event.respondWith(
-    caches.match(request).then(
-      (hit) =>
-        hit ||
-        fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => hit),
-    ),
+    caches.match(request).then((hit) => {
+      const network = fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => hit);
+      return hit || network;
+    }),
   );
 });

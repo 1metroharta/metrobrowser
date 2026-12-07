@@ -61,8 +61,8 @@
   MB.INCOGNITO = new URLSearchParams(window.location.search || '').get('incognito') === '1';
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = 'B1.5.3.4';
-  MB.DISPLAY_VERSION = 'B1.5.3.4';
+  MB.APP_VERSION = 'B1.5.3.7';
+  MB.DISPLAY_VERSION = 'B1.5.3.7';
   MB.CHANNEL = 'beta';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
   MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe';
@@ -194,6 +194,7 @@
       translate: false,
       animations: true,
       homeUrl: '',
+      custom: null,
     },
     MB.store.get('settings', {}),
   );
@@ -229,6 +230,8 @@
     const dark = MB.settings.theme === 'dark' || (MB.settings.theme === 'system' && darkQuery.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.style.setProperty('--shell-blur', MB.settings.glass ? '26px' : '20px');
+    /* Кастомизация (app/js/customize.js) подхватывает смену темы. */
+    if (MB.customize) document.documentElement.dataset.skin = MB.customize.state.skin === '2009' ? '2009' : 'modern';
   };
 
   MB.applyGlass = () => {
@@ -298,9 +301,10 @@
      MAX_LIVE_VIEWS страниц: самую старую фоновую мы выгружаем, а
      при возврате она загружается заново. */
 
-  MB.MAX_LIVE_VIEWS = 5;
+  MB.MAX_LIVE_VIEWS = 3;
 
   const mountTabView = (tab) => {
+    if (!tab || tab.node) return;
     const view = document.createElement('webview');
     view.setAttribute('partition', tab.private ? `private:mb${tab.id}` : 'persist:metrobrowser');
     view.setAttribute('allowpopups', 'false');
@@ -365,7 +369,11 @@
     };
 
     if (MB.IS_APP) {
-      mountTabView(tab);
+      /* Процесс страницы создаём только для активной вкладки. Если открыть
+         сразу 20 вкладок, раньше поднималось 20 процессов Chromium — это и
+         роняло браузер. Теперь фоновая вкладка получает процесс при выборе. */
+      if (opts.activate) mountTabView(tab);
+      else tab.suspended = true;
     } else {
       const page = document.createElement('div');
       page.className = 'pageView';
@@ -468,9 +476,23 @@
 
 
 
+  let selectingTab = false;
+
   MB.selectTab = (id, options) => {
     const tab = MB.tabs.get(id);
     if (!tab) return;
+    /* Двойной клик и быстрые переходы не должны запускать выбор дважды:
+       повторный вход в selectTab пересоздавал вкладку и ронял процесс. */
+    if (selectingTab) return;
+    selectingTab = true;
+    try {
+      selectTabInner(tab, id, options);
+    } finally {
+      selectingTab = false;
+    }
+  };
+
+  const selectTabInner = (tab, id, options) => {
     const skipNavigate = options && options.skipNavigate;
     activeId = id;
     if (tab.suspended) MB.reviveTab(tab);
@@ -947,9 +969,10 @@
       if (info?.version) {
         const version = String(info.version);
         /* electron-builder не принимает версию из четырёх чисел, поэтому
-           package.json хранит 1.5.3 и 1.5.4, а показываем B1.5.3.2 и B1.5.3.4. */
+           package.json хранит 1.5.3, 1.5.4, 1.5.7, а показываем B1.5.3.x. */
         if (version === '1.5.3') return 'B1.5.3.2';
-        if (version === '1.5.4') return MB.DISPLAY_VERSION || 'B1.5.3.4';
+        if (version === '1.5.4') return 'B1.5.3.4';
+        if (version === '1.5.7') return MB.DISPLAY_VERSION || 'B1.5.3.7';
         return version;
       }
     } catch {

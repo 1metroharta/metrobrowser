@@ -1439,3 +1439,72 @@ html, body { overflow-x: clip; }
 
 .adminForm[hidden],
 .adminPanel[hidden] { display: none !important; }
+
+/* ── B1.5.3.7: новые разделы сайта ────────────────────────── */
+.section--customize { padding-top: 28px; }
+.palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+  margin: 22px 0 18px;
+}
+.palette__chip {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.palette__chip:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.palette__chip i {
+  display: block;
+  height: 54px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--c), var(--c2));
+  position: relative;
+  overflow: hidden;
+}
+.palette__chip i::after {
+  content: '';
+  position: absolute;
+  inset: auto -12% -60% -12%;
+  height: 120%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .32);
+}
+.palette__chip b { font-size: 12px; font-weight: 650; letter-spacing: -0.01em; }
+.customGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.customCard {
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.customCard b { font-size: 14px; letter-spacing: -0.01em; }
+.customCard p { margin: 5px 0 0; font-size: 13px; color: var(--muted); }
+
+/* ── Скорость: тяжёлые эффекты только там, где они видны ──── */
+.mock, .art-wallpaper, .art-glass { contain: layout paint; }
+@media (max-width: 900px), (hover: none) {
+  .mock,
+  .mock__caret,
+  .art-wallpaper__glass i,
+  .art-glass__bokeh,
+  .art-glass__blur,
+  .pulse,
+  .caret { animation: none !important; }
+  .mock { transform: none !important; }
+  .aurora i { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora i, .marquee__track, .mock, .pulse, .caret { animation: none !important; }
+}
+
+/* Надзаголовок всегда отдельной строкой над h2. */
+.section__head .eyebrow { display: flex; width: fit-content; margin-bottom: 12px; }
