@@ -10,8 +10,9 @@
 
   const ENDPOINT = 'https://text.pollinations.ai/openai';
   const FALLBACK = 'https://text.pollinations.ai/';
+  const BACKUP = 'https://ai.hackclub.com/chat/completions';
   const MODEL = 'openai';
-  const TIMEOUT = 70000;
+  const TIMEOUT = 26000;
 
   const SYSTEM = [
     'Ты — Metro AI, встроенный редактор текста в браузере Metrobrowser.',
@@ -96,12 +97,12 @@
   const askOpenAI = async (messages) => {
     const response = await withTimeout(ENDPOINT, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, messages, temperature: 0.7 }),
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ model: MODEL, messages, temperature: 0.7, referrer: 'metrobrowser' }),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    const reply = data?.choices?.[0]?.message?.content;
+    const reply = data?.choices?.[0]?.message?.content ?? data?.content ?? data?.text;
     const text = tidy(reply);
     if (!text) throw new Error('Пустой ответ нейросети');
     return text;
@@ -111,29 +112,57 @@
      POST-шлюз недоступен у провайдера. */
   const askPlain = async (messages) => {
     const prompt = messages.map((item) => item.content).join('\n\n');
-    const response = await withTimeout(`${FALLBACK}${encodeURIComponent(prompt)}`, {
-      method: 'GET',
-      headers: { Accept: 'text/plain' },
-    });
+    const response = await withTimeout(
+      `${FALLBACK}${encodeURIComponent(prompt)}?model=${MODEL}&referrer=metrobrowser`,
+      { method: 'GET', headers: { Accept: 'text/plain' } },
+    );
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const text = tidy(await response.text());
     if (!text) throw new Error('Пустой ответ нейросети');
     return text;
   };
 
+  /* Третий, независимый шлюз: если оба адреса выше лежат, Metro AI
+     всё равно отвечает — раньше в этом случае писал «нет интернета». */
+  const askBackup = async (messages) => {
+    const response = await withTimeout(BACKUP, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ messages, temperature: 0.7 }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    const reply = data?.choices?.[0]?.message?.content ?? data?.message?.content ?? data?.text;
+    const text = tidy(reply);
+    if (!text) throw new Error('Пустой ответ нейросети');
+    return text;
+  };
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   const ask = async (messages) => {
     let lastError = null;
-    for (const request of [askOpenAI, askPlain]) {
-      try {
-        return await request(messages);
-      } catch (error) {
-        lastError = error;
+    /* Две попытки по кругу: сеть на телефоне часто отваливается на
+       долю секунды, и раньше это сразу превращалось в «нет интернета». */
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (const request of [askOpenAI, askPlain, askBackup]) {
+        try {
+          const text = await request(messages);
+          if (text) return text;
+        } catch (error) {
+          lastError = error;
+        }
       }
+      if (pass === 0) await sleep(700);
     }
-    const reason = lastError?.name === 'AbortError'
-      ? 'нейросеть не ответила за минуту'
-      : 'нет связи с нейросетью';
-    throw new Error(reason);
+    if (lastError?.name === 'AbortError') {
+      throw new Error('Нейросеть не ответила. Попробуйте ещё раз через минуту.');
+    }
+    throw new Error(
+      typeof navigator !== 'undefined' && navigator.onLine === false
+        ? 'Нет подключения к интернету. Проверьте сеть и повторите.'
+        : 'Нейросеть сейчас перегружена. Попробуйте ещё раз через минуту.',
+    );
   };
 
   MB.ai = {

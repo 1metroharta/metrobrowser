@@ -3306,13 +3306,15 @@ class MainActivity : Activity() {
         scroll.addView(root)
         dialog.setContentView(scroll)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setGravity(Gravity.END or Gravity.TOP)
-        dialog.window?.setWindowAnimations(R.style.MetroDrawerAnim)
+        /* На телефоне меню снова открывается снизу, как раньше:
+           боковая панель осталась только в версии для ПК. */
+        dialog.window?.setGravity(Gravity.BOTTOM)
+        dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
         dialog.setCanceledOnTouchOutside(true)
         safeShow(dialog)
         dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.86f).toInt().coerceIn(dp(300), dp(460)),
             ViewGroup.LayoutParams.MATCH_PARENT,
+            minOf((resources.displayMetrics.heightPixels * 0.86f).toInt(), dp(760)),
         )
     }
 

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<meta name="version" content="B1.5.3.7 beta">
-<link rel="stylesheet" href="./styles.css?v=47">
+<meta name="version" content="B1.5.3.9 beta">
+<link rel="stylesheet" href="./styles.css?v=49">
 </head>
 <body>
 
@@ -16,7 +16,6 @@
   <div class="intro__lines" aria-hidden="true">
     <svg viewBox="0 0 420 420" preserveAspectRatio="xMidYMid slice">
       <g fill="none" stroke-linecap="round" stroke-width="2">
-        <path class="intro__route intro__route--a" d="M-20 300 C 90 300 90 150 210 150 S 330 20 450 20"/>
         <path class="intro__route intro__route--b" d="M-20 120 C 120 120 140 340 300 340 S 380 240 450 240"/>
         <path class="intro__route intro__route--c" d="M210 -20 V 120 S 210 210 120 210 H -20"/>
       </g>
@@ -48,11 +47,11 @@
 
 <div class="chrome">
   <div class="topbar">
-    <span class="chrome__brand" aria-hidden="true">M</span>
     <button class="iconBtn tabsBtn" id="tabsBtn" type="button" title="Все вкладки (Ctrl+Shift+T)" aria-label="Все вкладки">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.6" width="11" height="9.4" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16.4 5v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19.6 6.6v9.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <em class="tabsBtn__count" id="tabsBtnCount">1</em>
     </button>
+    <span class="chrome__brand" aria-hidden="true">M</span>
     <button class="tabChip" id="tabChip" type="button" aria-label="Все вкладки">
       <span class="tabChip__icon" id="chipIcon">⌂</span>
       <span class="tabChip__text">
@@ -341,7 +340,7 @@
   <div class="sheet__body">
     <div class="aboutHero">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#14161b"/><path d="M10 31 L19 17 L28 31 L36 17" fill="none" stroke="#f6f4ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="31" r="3.4" fill="#d8321f"/><circle cx="36" cy="17" r="3.4" fill="#e8a013"/></svg>
-      <b>Metrobrowser B1.5.3.7 beta</b>
+      <b>Metrobrowser</b>
       <span>Браузер проекта Metro · открытый код</span>
     </div>
     <div class="aboutRows">
@@ -371,9 +370,10 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./js/translate.js?v=47"></script>
-<script type="module" src="./js/firebase.js?v=47"></script>
-<script src="./browser.js?v=47"></script>
+<script src="./js/translate.js?v=49"></script>
+<script type="module" src="./js/firebase.js?v=49"></script>
+<script src="./browser.js?v=49"></script>
+<script src="./js/updated.js?v=49"></script>
 <script>
 /* ── Заставка первого запуска ────────────────────────────────
    Только CSS-анимации (transform/opacity), поэтому плавно и на 60/120 Гц.

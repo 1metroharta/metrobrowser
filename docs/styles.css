@@ -1440,7 +1440,7 @@ html, body { overflow-x: clip; }
 .adminForm[hidden],
 .adminPanel[hidden] { display: none !important; }
 
-/* ── B1.5.3.7: новые разделы сайта ────────────────────────── */
+/* ── B1.5.3.9: новые разделы сайта ────────────────────────── */
 .section--customize { padding-top: 28px; }
 .palette {
   display: grid;

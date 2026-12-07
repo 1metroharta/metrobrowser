@@ -29,10 +29,10 @@
     return bytes;
   };
 
-  const deriveKey = async (password, salt) => {
+  const deriveKey = async (password, salt, rounds) => {
     const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' },
+      { name: 'PBKDF2', salt, iterations: rounds || ITERATIONS, hash: 'SHA-256' },
       base,
       { name: 'AES-GCM', length: 256 },
       false,
@@ -67,7 +67,10 @@
   const decrypt = async (payload, password) => {
     if (!payload || !payload.ct || !payload.salt || !payload.iv) throw new Error('empty');
     const payloadSalt = fromBase64(payload.salt);
-    const payloadKey = await deriveKey(password, payloadSalt);
+    /* Число итераций берём из самого файла: иначе после обновления,
+       где менялся параметр, старый менеджер паролей «ломался». */
+    const rounds = Number(payload.iteration) > 0 ? Number(payload.iteration) : ITERATIONS;
+    const payloadKey = await deriveKey(password, payloadSalt, rounds);
     const raw = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: fromBase64(payload.iv) },
       payloadKey,

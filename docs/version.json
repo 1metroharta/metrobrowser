@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "version": "B1.5.3.7",
+  "version": "B1.5.3.9",
   "published": "2026-12-07",
-  "notes": "Бета 1.5.3.7: кастомизация (14 палитр, свой цвет, градиент, фото на фон, скругления и шрифт), тема «2009» со стеклом и глянцем, меню-панель справа на всех платформах, вкладки с названием и крестиком на ПК, рабочее обновление для компьютера, смена аватара Metro ID, исправления падений при многих вкладках и двойном нажатии.",
+  "notes": "Бета 1.5.3.9: экран «Обновление завершено» с анимацией букв, меню снизу на телефоне (справа — только на ПК), Metro AI с тремя шлюзами и повторами, исправлен менеджер паролей после обновления, тема «2009» стала голубее и покрывает весь браузер целиком.",
   "android": {
-    "version": "B1.5.3.7",
-    "versionCode": 16,
+    "version": "B1.5.3.9",
+    "versionCode": 17,
     "minSdk": 26,
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/android-latest"
   },
   "desktop": {
-    "version": "B1.5.3.7",
+    "version": "B1.5.3.9",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe",
     "portable": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Portable.exe",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"
   },
   "ios": {
-    "version": "B1.5.3.7",
+    "version": "B1.5.3.9",
     "page": "https://github.com/1metroharta/metrobrowser/releases"
   },
   "linux": {
-    "version": "B1.5.3.7",
+    "version": "B1.5.3.9",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage",
     "arm64": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-arm64.AppImage",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"
