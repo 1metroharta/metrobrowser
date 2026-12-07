@@ -9,10 +9,12 @@
   if (!MB) return;
 
   const ENDPOINT = 'https://text.pollinations.ai/openai';
-  const FALLBACK = 'https://text.pollinations.ai/';
-  const BACKUP = 'https://ai.hackclub.com/chat/completions';
-  const MODEL = 'openai';
-  const TIMEOUT = 26000;
+  /* Рабочие модели шлюза: у каждой свой пул мощностей, поэтому перегрузка
+     одной не значит, что не ответит другая. */
+  const MODELS = ['openai', 'openai-fast', 'gpt-oss'];
+  const TIMEOUT = 25000;
+  /* Сколько всего ждём ответа, даже если шлюз просит подождать. */
+  const DEADLINE = 90000;
 
   const SYSTEM = [
     'Ты — Metro AI, встроенный редактор текста в браузере Metrobrowser.',
@@ -84,6 +86,15 @@
     return text;
   };
 
+  /* Ошибка с кодом ответа: по 429 понятно, что шлюз просит подождать. */
+  const httpError = (response) => {
+    const error = new Error(`HTTP ${response.status}`);
+    error.status = response.status;
+    const retry = Number(response.headers.get('retry-after'));
+    if (Number.isFinite(retry) && retry > 0) error.retryAfter = retry * 1000;
+    return error;
+  };
+
   const withTimeout = async (url, options) => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = setTimeout(() => controller?.abort(), TIMEOUT);
@@ -94,13 +105,13 @@
     }
   };
 
-  const askOpenAI = async (messages) => {
+  const askModel = (model) => async (messages) => {
     const response = await withTimeout(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ model: MODEL, messages, temperature: 0.7, referrer: 'metrobrowser' }),
+      body: JSON.stringify({ model, messages, temperature: 0.7, referrer: 'metrobrowser' }),
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw httpError(response);
     const data = await response.json();
     const reply = data?.choices?.[0]?.message?.content ?? data?.content ?? data?.text;
     const text = tidy(reply);
@@ -108,61 +119,52 @@
     return text;
   };
 
-  /* Второй адрес сервиса: простой GET с текстом запроса. Нужен, если
-     POST-шлюз недоступен у провайдера. */
-  const askPlain = async (messages) => {
-    const prompt = messages.map((item) => item.content).join('\n\n');
-    const response = await withTimeout(
-      `${FALLBACK}${encodeURIComponent(prompt)}?model=${MODEL}&referrer=metrobrowser`,
-      { method: 'GET', headers: { Accept: 'text/plain' } },
-    );
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const text = tidy(await response.text());
-    if (!text) throw new Error('Пустой ответ нейросети');
-    return text;
-  };
-
-  /* Третий, независимый шлюз: если оба адреса выше лежат, Metro AI
-     всё равно отвечает — раньше в этом случае писал «нет интернета». */
-  const askBackup = async (messages) => {
-    const response = await withTimeout(BACKUP, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ messages, temperature: 0.7 }),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
-    const reply = data?.choices?.[0]?.message?.content ?? data?.message?.content ?? data?.text;
-    const text = tidy(reply);
-    if (!text) throw new Error('Пустой ответ нейросети');
-    return text;
-  };
-
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /* Шлюз отвечает 429 («слишком часто») и 503 («сервис на пределе,
+     повторите через 10 секунд»). Оба случая — повод подождать и повторить,
+     а не показывать «нет интернета». */
+  const pauseFor = (error, pass) => {
+    if (error?.status === 503) return 6000;
+    if (error?.status === 429) {
+      return Math.min(error.retryAfter || 0, 8000) || (pass === 0 ? 4000 : 6000);
+    }
+    return 0;
+  };
 
   const ask = async (messages) => {
     let lastError = null;
-    /* Две попытки по кругу: сеть на телефоне часто отваливается на
-       долю секунды, и раньше это сразу превращалось в «нет интернета». */
-    for (let pass = 0; pass < 2; pass += 1) {
-      for (const request of [askOpenAI, askPlain, askBackup]) {
+    let busy = false;
+    const started = Date.now();
+    /* Три круга по всем моделям: сеть на телефоне моргает, а у моделей
+       разные пулы мощностей. */
+    for (let pass = 0; pass < 3; pass += 1) {
+      for (const model of MODELS) {
+        if (Date.now() - started > DEADLINE) break;
         try {
-          const text = await request(messages);
+          const text = await askModel(model)(messages);
           if (text) return text;
         } catch (error) {
           lastError = error;
+          const pause = pauseFor(error, pass);
+          if (pause && Date.now() - started + pause < DEADLINE) {
+            busy = true;
+            await sleep(pause);
+          }
         }
       }
-      if (pass === 0) await sleep(700);
+      if (pass < 2 && Date.now() - started < DEADLINE) await sleep(1500);
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Нет подключения к интернету. Проверьте сеть и повторите.');
+    }
+    if (busy) {
+      throw new Error('Нейросеть сейчас перегружена. Подождите минуту и попробуйте снова.');
     }
     if (lastError?.name === 'AbortError') {
       throw new Error('Нейросеть не ответила. Попробуйте ещё раз через минуту.');
     }
-    throw new Error(
-      typeof navigator !== 'undefined' && navigator.onLine === false
-        ? 'Нет подключения к интернету. Проверьте сеть и повторите.'
-        : 'Нейросеть сейчас перегружена. Попробуйте ещё раз через минуту.',
-    );
+    throw new Error('Нейросеть сейчас перегружена. Попробуйте ещё раз через минуту.');
   };
 
   MB.ai = {

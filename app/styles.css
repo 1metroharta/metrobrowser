@@ -1788,7 +1788,9 @@ html[data-animations='off'] *::after {
 .intro {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  /* Выше окна «Давайте познакомимся» (240): заставка входа показывается
+     первой, а не прячется под ним. */
+  z-index: 400;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -3345,3 +3347,28 @@ html[data-skin='2009'] .toast {
 html[data-skin='2009'] .intro { background: linear-gradient(180deg, #f7fcff 0%, #cfe6fb 60%, #a9d0f2 100%) !important; color: #123f66 !important; }
 html[data-skin='2009'] .intro__title,
 html[data-skin='2009'] .intro__mark { color: #123f66 !important; }
+html[data-skin='2009'] .intro__title span:last-child {
+  background: linear-gradient(100deg, #2b7fc4, #123f66 60%, #4f9bd6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html[data-skin='2009'] .intro__lede { color: #2b5677 !important; }
+html[data-skin='2009'] .intro__mark svg path { stroke: #123f66 !important; }
+html[data-skin='2009'] .intro__mark svg rect { fill: #ffffff !important; stroke: rgba(18, 57, 92, 0.22) !important; }
+html[data-skin='2009'] .intro__mark svg { filter: drop-shadow(0 16px 34px rgba(30, 90, 140, 0.3)); }
+html[data-skin='2009'] .intro__skip { color: #2b5677 !important; }
+html[data-skin='2009'] .intro__skip:hover { color: #123f66 !important; }
+html[data-skin='2009'] .intro__start {
+  background: linear-gradient(180deg, #eaf6ff, #8fc4ea 50%, #b8ddf7) !important;
+  color: #0d2c46 !important;
+  border: 1px solid #8fb7d9;
+  box-shadow: 0 16px 34px -18px rgba(30, 90, 140, 0.55);
+}
+html[data-skin='2009'] .intro__lines { color: rgba(18, 57, 92, 0.28) !important; }
+html[data-skin='2009'] .intro__route--a { stroke: rgba(216, 50, 31, 0.4) !important; }
+html[data-skin='2009'] .intro__route--b { stroke: rgba(43, 127, 196, 0.4) !important; }
+html[data-skin='2009'] .intro__route--c { stroke: rgba(30, 90, 140, 0.35) !important; }
+html[data-skin='2009'] .intro__sky i {
+  background: radial-gradient(circle at 40% 40%, #ffffff, rgba(143, 196, 234, 0.55) 60%, transparent 72%) !important;
+}

@@ -650,9 +650,118 @@ html[data-skin='2009'] .dlg__head h2 { color: #12395c; }
 html[data-skin='2009'] .wl,
 html[data-skin='2009'] .wgGrid button { border-radius: 3px; }
 
+/* ── Заставка входа B1.5.3.10 ───────────────────────────────── */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #f5f3ee;
+  background:
+    radial-gradient(70% 55% at 20% 8%, rgba(226, 58, 30, 0.32), transparent 70%),
+    radial-gradient(60% 50% at 88% 12%, rgba(245, 179, 0, 0.26), transparent 72%),
+    radial-gradient(80% 70% at 60% 108%, rgba(47, 98, 216, 0.3), transparent 72%),
+    #0a0c11;
+  animation: splashIn 0.5s ease both;
+}
+.splash.is-leaving { animation: splashOut 0.45s ease forwards; }
+@keyframes splashIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splashOut { to { opacity: 0; transform: scale(1.03); } }
+.splash__stage { position: relative; z-index: 1; padding: 24px; text-align: center; }
+.splash__mark {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 18px;
+  border-radius: 26px;
+  background: linear-gradient(150deg, #ff7a52, #d8321f 62%, #a81f0f);
+  color: #fff;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  box-shadow: 0 24px 60px -18px rgba(216, 50, 31, 0.65);
+  animation: splashMark 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes splashMark {
+  from { opacity: 0; transform: translateY(14px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.splash__title { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
+.splash__title span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: splashWord 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+}
+.splash__title span:last-child { animation-delay: 0.16s; }
+@keyframes splashWord { to { opacity: 1; transform: none; } }
+.splash__lede {
+  max-width: 30ch;
+  margin: 12px auto 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(245, 243, 238, 0.72);
+  opacity: 0;
+  animation: splashIn 0.6s ease 0.5s forwards;
+}
+.splash__go {
+  min-width: 168px;
+  margin-top: 26px;
+  padding: 13px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f3ee;
+  color: #0a0c11;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0;
+  animation: splashIn 0.6s ease 0.72s forwards;
+}
+.splash__go:active { transform: scale(0.97); }
+.splash__skip {
+  display: block;
+  margin: 12px auto 0;
+  border: 0;
+  background: none;
+  color: rgba(245, 243, 238, 0.6);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash, .splash * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+}
+html[data-skin='2009'] .splash {
+  background: linear-gradient(180deg, #f7fcff 0%, #cfe6fb 60%, #a9d0f2 100%);
+  color: #123f66;
+}
+html[data-skin='2009'] .splash__mark {
+  background: linear-gradient(180deg, #eaf6ff, #8fc4ea 50%, #b8ddf7);
+  color: #0d2c46;
+  box-shadow: 0 18px 40px -18px rgba(30, 90, 140, 0.45);
+}
+html[data-skin='2009'] .splash__lede { color: #2b5677; }
+html[data-skin='2009'] .splash__go { background: #123f66; color: #fff; }
+html[data-skin='2009'] .splash__skip { color: #2b5677; }
+
 </style>
 </head>
 <body>
+
+<div class="splash" id="splash" aria-label="Metrobrowser">
+  <div class="splash__stage">
+    <div class="splash__mark" aria-hidden="true">M</div>
+    <h1 class="splash__title"><span>Metro</span><span>browser</span></h1>
+    <p class="splash__lede">Ваш маршрут по интернету. Вкладки, живые обои и MetroSearch — данные остаются на устройстве.</p>
+    <button class="splash__go" id="splashStart" type="button">Начать</button>
+    <button class="splash__skip" id="splashSkip" type="button">Пропустить</button>
+  </div>
+</div>
 
 <div class="wall" id="wall"></div>
 <div class="wall__dim" id="wallDim"></div>
@@ -2134,6 +2243,36 @@ html[data-skin='2009'] .wgGrid button { border-radius: 3px; }
     setupPeek();
     movePill();
   });
+})();
+</script>
+<script>
+/* Заставка входа: показывается при каждом запуске приложения (в новой
+   вкладке браузера — один раз), чтобы вход снова начинался с заставки. */
+(function () {
+  var splash = document.getElementById('splash');
+  if (!splash) return;
+  var framed = false;
+  try { framed = window.top !== window.self; } catch (error) { framed = true; }
+  var seen = false;
+  try { seen = sessionStorage.getItem('mb.splash.seen') === '1'; } catch (error) { /* приватный режим */ }
+  if (framed || seen) { splash.remove(); return; }
+  try { sessionStorage.setItem('mb.splash.seen', '1'); } catch (error) { /* не страшно */ }
+
+  var timer = 0;
+  var done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    splash.classList.add('is-leaving');
+    setTimeout(function () { splash.remove(); }, 460);
+  }
+  document.getElementById('splashStart').addEventListener('click', finish);
+  document.getElementById('splashSkip').addEventListener('click', finish);
+  splash.addEventListener('click', function (event) {
+    if (event.target === splash) finish();
+  });
+  timer = setTimeout(finish, 6000);
 })();
 </script>
 </body>

@@ -5,18 +5,25 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 /* Metro AI на Android — настоящая нейросеть, а не добавление смайликов.
    Используется тот же бесплатный публичный шлюз, что и в веб-версии:
-   ключ не нужен. Текст уходит на сервис по HTTPS, ответ — готовый текст. */
+   ключ не нужен. У шлюза несколько моделей с разными пулами мощностей и
+   ограничение частоты для анонимных запросов, поэтому запрос идёт по кругу
+   (openai → openai-fast → gpt-oss → простой GET), с паузой и повтором,
+   если сервис ответил «слишком часто» (HTTP 429). Текст уходит по HTTPS,
+   ответ — готовый текст. */
 object MetroAi {
 
     private const val ENDPOINT = "https://text.pollinations.ai/openai"
-    private const val FALLBACK = "https://text.pollinations.ai/"
-    private const val MODEL = "openai"
+
+    /* Рабочие модели шлюза: у каждой свой пул, поэтому перегрузка одной
+       не означает, что не ответит другая. */
+    private val MODELS = listOf("openai", "openai-fast", "gpt-oss")
 
     data class Reply(val ok: Boolean, val text: String = "", val error: String = "")
+
+    private class HttpFailure(val code: Int, message: String) : IOException(message)
 
     private const val SYSTEM =
         "Ты — Metro AI, встроенный редактор текста в браузере Metrobrowser. " +
@@ -40,32 +47,66 @@ object MetroAi {
             put(JSONObject().put("role", "system").put("content", SYSTEM))
             put(JSONObject().put("role", "user").put("content", hint(task) + "\n\nТекст:\n" + clean))
         }
-        val payload = JSONObject().apply {
-            put("model", MODEL)
-            put("messages", messages)
-            put("temperature", 0.7)
+        var lastError = ""
+        var busy = false
+
+        /* Два круга по всем адресам: телефонная сеть часто моргает на
+           долю секунды, а шлюз отвечает 429 при частых запросах. */
+        for (pass in 0..1) {
+            for (model in MODELS) {
+                val payload = JSONObject().apply {
+                    put("model", model)
+                    put("messages", messages)
+                    put("temperature", 0.7)
+                    put("referrer", "metrobrowser")
+                }
+                try {
+                    val result = tidy(extract(postJson(ENDPOINT, payload)))
+                    if (result.isNotBlank()) return Reply(true, result)
+                } catch (error: HttpFailure) {
+                    lastError = "HTTP ${error.code}"
+                    /* 429 — «слишком часто», 503 — «сервис на пределе,
+                       повторите через 10 секунд». В обоих случаях ждём. */
+                    if (error.code == 429 || error.code == 503) {
+                        busy = true
+                        pause(if (error.code == 503) 6000L else (if (pass == 0) 4000L else 6000L))
+                    }
+                } catch (error: Exception) {
+                    lastError = error.message ?: "ошибка сети"
+                }
+            }
+
+            if (pass == 0) pause(1500L)
         }
-        return try {
-            val raw = postJson(ENDPOINT, payload)
-            val content = JSONObject(raw)
+
+        return if (busy) {
+            Reply(false, error = "Нейросеть перегружена — подождите минуту и повторите")
+        } else {
+            Reply(false, error = "Нет связи с нейросетью — проверьте интернет ($lastError)")
+        }
+    }
+
+    private fun extract(raw: String): String {
+        val content = try {
+            JSONObject(raw)
                 .optJSONArray("choices")
                 ?.optJSONObject(0)
                 ?.optJSONObject("message")
                 ?.optString("content")
                 .orEmpty()
-            val result = tidy(content)
-            if (result.isBlank()) fallback(task, clean) else Reply(true, result)
         } catch (error: Exception) {
-            fallback(task, clean)
+            ""
         }
+        /* Шлюз иногда отвечает просто текстом. */
+        return content.ifBlank { raw }
     }
 
-    private fun fallback(task: String, text: String): Reply = try {
-        val prompt = hint(task) + "\n\nТекст:\n" + text
-        val result = tidy(getText(FALLBACK + URLEncoder.encode(prompt, "UTF-8")))
-        if (result.isBlank()) Reply(false, error = "Пустой ответ нейросети") else Reply(true, result)
-    } catch (error: Exception) {
-        Reply(false, error = "Нет связи с нейросетью — проверьте интернет")
+    private fun pause(ms: Long) {
+        try {
+            Thread.sleep(ms)
+        } catch (ignored: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     private fun postJson(url: String, payload: JSONObject): String {
@@ -73,18 +114,15 @@ object MetroAi {
         try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 15000
-                readTimeout = 60000
+                connectTimeout = 12000
+                readTimeout = 40000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
+                setRequestProperty("Cache-Control", "no-cache")
             }
             conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw IOException("HTTP $code")
-            return text
+            return read(conn)
         } finally {
             try {
                 conn?.disconnect()
@@ -94,27 +132,12 @@ object MetroAi {
         }
     }
 
-    private fun getText(url: String): String {
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15000
-                readTimeout = 60000
-                setRequestProperty("Accept", "text/plain")
-            }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw IOException("HTTP $code")
-            return text
-        } finally {
-            try {
-                conn?.disconnect()
-            } catch (ignored: Exception) {
-                /* соединение уже закрыто */
-            }
-        }
+    private fun read(conn: HttpURLConnection): String {
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) throw HttpFailure(code, "HTTP $code")
+        return text
     }
 
     private fun tidy(value: String): String {

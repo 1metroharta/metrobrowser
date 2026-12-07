@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metrobrowser</title>
 <meta name="color-scheme" content="light dark">
-<meta name="version" content="B1.5.3.9 beta">
-<link rel="stylesheet" href="./styles.css?v=49">
+<meta name="version" content="B1.5.3.10 beta">
+<link rel="stylesheet" href="./styles.css?v=54">
 </head>
 <body>
 
@@ -370,16 +370,22 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./js/translate.js?v=49"></script>
-<script type="module" src="./js/firebase.js?v=49"></script>
-<script src="./browser.js?v=49"></script>
-<script src="./js/updated.js?v=49"></script>
+<script src="./js/translate.js?v=54"></script>
+<script type="module" src="./js/firebase.js?v=54"></script>
+<script src="./browser.js?v=54"></script>
+<script src="./js/updated.js?v=54"></script>
 <script>
 /* ── Заставка первого запуска ────────────────────────────────
    Только CSS-анимации (transform/opacity), поэтому плавно и на 60/120 Гц.
    Показывается один раз, повторно — через меню «О браузере». */
 (function () {
-  var KEY = 'mb.intro.v2';
+  /* Заставка показывается при первом запуске и один раз после каждого
+     обновления: ключ привязан к версии сборки. */
+  var versionMeta = document.querySelector('meta[name="version"]');
+  var version = String(versionMeta ? versionMeta.content : '')
+    .replace(/\s*beta$/i, '')
+    .trim() || 'v2';
+  var KEY = 'mb.intro.' + version;
   var intro = document.getElementById('intro');
   if (!intro) return;
   var seen = false;

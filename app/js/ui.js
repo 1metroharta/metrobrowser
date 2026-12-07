@@ -1711,7 +1711,7 @@
         if (applyBtn) applyBtn.disabled = false;
         setBusy(false, 'готово');
       } catch (error) {
-        output.textContent = 'Не получилось получить ответ. Проверьте интернет и нажмите «Ещё вариант».';
+        output.textContent = String(error?.message || 'Не получилось получить ответ');
         out.dataset.hasResult = '';
         setBusy(false, error?.message || 'ошибка');
         if (applyBtn) applyBtn.disabled = true;

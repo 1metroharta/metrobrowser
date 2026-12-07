@@ -2130,6 +2130,58 @@ class MainActivity : Activity() {
             setPadding(dp(6), dp(14), 0, dp(6))
         }
 
+    /* Панель нижней шторки: закруглены только верхние углы. */
+    private fun sheetSurface(): GradientDrawable = GradientDrawable().apply {
+        val r = dp(22).toFloat()
+        setColor(getColor(R.color.panel))
+        setStroke(dp(1), getColor(R.color.line))
+        cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+    }
+
+    /* Показывает панель строго у нижнего края экрана: окно занимает весь
+       экран, затемнение лежит под панелью, а сама панель выезжает снизу.
+       Так шторка не может «зависнуть» посередине, как было у обычного
+       плавающего Dialog. */
+    private fun presentBottomSheet(dialog: Dialog, heightPx: Int, panel: View) {
+        val host = FrameLayout(this)
+        val scrim = View(this).apply {
+            setBackgroundColor(0x66000000)
+            setOnClickListener { dialog.dismiss() }
+        }
+        host.addView(
+            scrim,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        host.addView(
+            panel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                heightPx,
+            ).apply { gravity = Gravity.BOTTOM },
+        )
+        dialog.setContentView(host)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setGravity(Gravity.TOP)
+            setDimAmount(0f)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        panel.translationY = heightPx.toFloat()
+        dialog.setOnShowListener {
+            panel.animate()
+                .translationY(0f)
+                .setDuration(260)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
+        }
+        safeShow(dialog)
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    }
+
     private fun sheetHandle(): View = View(this).apply {
         layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
@@ -2383,7 +2435,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMetroAi(initial: String) {
-        val dialog = Dialog(this)
+        val dialog = Dialog(this, R.style.MetroSheetWindow)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(9), dp(15), dp(16))
@@ -2552,14 +2604,11 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, 0)
         })
 
-        dialog.setContentView(root)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setGravity(Gravity.BOTTOM)
-        dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
-        safeShow(dialog)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(280)),
-            (resources.displayMetrics.heightPixels * 0.64f).toInt(),
+        root.background = sheetSurface()
+        presentBottomSheet(
+            dialog,
+            (resources.displayMetrics.heightPixels * 0.66f).toInt(),
+            root,
         )
     }
 
@@ -3090,7 +3139,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMainMenu() {
-        val dialog = Dialog(this)
+        val dialog = Dialog(this, R.style.MetroSheetWindow)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(20))
@@ -3302,19 +3351,20 @@ class MainActivity : Activity() {
             setOnClickListener { dialog.dismiss(); showAbout() }
         })
 
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        dialog.setContentView(scroll)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        /* На телефоне меню снова открывается снизу, как раньше:
-           боковая панель осталась только в версии для ПК. */
-        dialog.window?.setGravity(Gravity.BOTTOM)
-        dialog.window?.setWindowAnimations(R.style.MetroSheetAnim)
-        dialog.setCanceledOnTouchOutside(true)
-        safeShow(dialog)
-        dialog.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            minOf((resources.displayMetrics.heightPixels * 0.86f).toInt(), dp(760)),
+        /* Меню — настоящая нижняя шторка: панель всегда у нижнего края
+           экрана, с ручкой сверху и закруглёнными верхними углами.
+           Боковая панель справа остаётся только в версии для ПК. */
+        root.background = null
+        root.addView(sheetHandle(), 0)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(root)
+            background = sheetSurface()
+        }
+        presentBottomSheet(
+            dialog,
+            minOf((resources.displayMetrics.heightPixels * 0.88f).toInt(), dp(760)),
+            scroll,
         )
     }
 

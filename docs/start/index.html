@@ -20,8 +20,8 @@
   --card-2: rgba(255, 255, 255, 0.58);
   --card-solid: #ffffff;
   --field: rgba(20, 22, 27, 0.05);
-  --glass: rgba(255, 255, 255, 0.22);
-  --glass-line: rgba(255, 255, 255, 0.55);
+  --glass: rgba(255, 255, 255, 0.7);
+  --glass-line: rgba(255, 255, 255, 0.85);
   --accent: #d8321f;
   --accent-2: #e8a013;
   --accent-ink: #ffffff;
@@ -44,8 +44,8 @@ html[data-theme='dark'] {
   --card-2: rgba(20, 23, 30, 0.52);
   --card-solid: #171a21;
   --field: rgba(255, 255, 255, 0.08);
-  --glass: rgba(22, 26, 34, 0.34);
-  --glass-line: rgba(255, 255, 255, 0.32);
+  --glass: rgba(20, 23, 30, 0.78);
+  --glass-line: rgba(255, 255, 255, 0.5);
   --accent: #ff6a52;
   --accent-2: #f0b13a;
   --accent-ink: #1a1105;
@@ -579,9 +579,189 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
   .wall { transform: none !important; }
 }
+
+/* ── Полировка B1.5.3.2 ─────────────────────────────────────── */
+:root { --card: rgba(255,255,255,.9); --card-2: rgba(255,255,255,.74); --shadow-soft: 0 14px 36px -20px rgba(20,22,27,.4); }
+html[data-theme='dark'] { --card: rgba(20,23,30,.9); --card-2: rgba(20,23,30,.74); }
+.widget { padding: 18px; }
+.pin { border-radius: 20px; }
+.pin__title { font-size: 13.5px; letter-spacing: -.01em; }
+.widget__head b { letter-spacing: .1em; }
+.search { box-shadow: 0 24px 60px -26px rgba(20,22,27,.55), 0 1px 0 rgba(255,255,255,.55) inset; }
+html[data-theme='dark'] .search { box-shadow: 0 26px 70px -28px #000, 0 1px 0 rgba(255,255,255,.06) inset; }
+
+
+.sec__head h2, .zoneHead, .zoneHead b { color: var(--ink-soft); text-shadow: 0 1px 10px rgba(0,0,0,.5); }
+html[data-theme='light'] .sec__head h2, html[data-theme='light'] .zoneHead { text-shadow: 0 1px 8px rgba(255,255,255,.7); }
+
+
+/* ── Кастомизация B1.5.3.9 ─────────────────────────────────── */
+#customWall {
+  position: fixed; inset: 0; z-index: -3; pointer-events: none;
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+  transition: opacity .4s ease, filter .4s ease;
+  transform: scale(1.04);
+}
+html[data-customWall='on'] .wall { opacity: .55; }
+html[data-dense='compact'] .widget { padding: 12px; }
+
+/* ── Тема «2009» ────────────────────────────────────────────── */
+html[data-skin='2009'] {
+  --ink: #10283d; --ink-soft: #26455f; --muted: #5d7c96;
+  --card: #f7fbff; --card-2: #e6f1fb; --card-solid: #ffffff;
+  --line: #a9c6de; --line-strong: #7ea7c8;
+  --field: #e4eff9; --radius: 8px;
+  --shadow: 0 12px 26px -14px rgba(16, 54, 94, 0.5);
+  --shadow-soft: 0 6px 16px -10px rgba(16, 54, 94, 0.45);
+  --scrim: linear-gradient(180deg, rgba(210, 232, 250, .55), rgba(150, 190, 225, .45));
+  color-scheme: light;
+  font-family: 'Segoe UI', Tahoma, 'Trebuchet MS', sans-serif;
+}
+html[data-skin='2009'] body { background: #cfe3f5; }
+html[data-skin='2009'] .search,
+html[data-skin='2009'] .widget,
+html[data-skin='2009'] .pin,
+html[data-skin='2009'] .zonePeek,
+html[data-skin='2009'] .dlg {
+  border-radius: 6px;
+  border: 1px solid #8fb7d9;
+  background: linear-gradient(180deg, #ffffff 0%, #f2f9ff 46%, #e2effb 52%, #f7fbff 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px -10px rgba(16, 54, 94, .45);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+html[data-skin='2009'] .search { border-radius: 4px; box-shadow: inset 0 1px 3px rgba(16,54,94,.22); }
+html[data-skin='2009'] .search__mark { border-radius: 3px; background: linear-gradient(180deg, #fdfeff, #cfe5f7); color: #12395c; }
+html[data-skin='2009'] .search__go { border-radius: 4px; background: linear-gradient(180deg, #eaf6ff, #8fc4ea 50%, #b8ddf7); color: #0d2c46; box-shadow: inset 0 1px 0 #fff; }
+html[data-skin='2009'] .chips { border-radius: 4px; background: #eaf4fd; border-color: #9dbdd6; }
+html[data-skin='2009'] .chip { border-radius: 3px; }
+html[data-skin='2009'] .chip.is-active { background: linear-gradient(180deg, #fdfeff, #cfe5f7); color: #12395c; }
+html[data-skin='2009'] .round { border-radius: 4px; background: linear-gradient(180deg, #fdfeff, #d8eaf8); border-color: #8fb7d9; color: #12395c; }
+html[data-skin='2009'] .pin__icon,
+html[data-skin='2009'] .widget__ico { border-radius: 3px; }
+html[data-skin='2009'] .topbar { background: linear-gradient(180deg, rgba(246,251,255,.9), rgba(214,236,251,.5) 70%, transparent); }
+html[data-skin='2009'] .clock b { color: #12395c; text-shadow: 0 1px 0 #fff; }
+html[data-skin='2009'] .sec__head h2,
+html[data-skin='2009'] .zoneHead h2,
+html[data-skin='2009'] .zoneHead { color: #2b5677; text-shadow: 0 1px 0 #fff; }
+html[data-skin='2009'] .btn { border-radius: 4px; background: linear-gradient(180deg, #fdfeff, #cfe5f7); border-color: #8fb7d9; color: #12395c; }
+html[data-skin='2009'] .btn--primary { background: linear-gradient(180deg, #eaf6ff, #8fc4ea 50%, #b8ddf7); color: #0d2c46; }
+html[data-skin='2009'] .dlg__head { background: linear-gradient(#f4fbff, #cbe4f8 48%, #b3d7f1 52%, #e3f2fd); border-bottom: 1px solid #8fb7d9; }
+html[data-skin='2009'] .dlg__head h2 { color: #12395c; }
+html[data-skin='2009'] .wl,
+html[data-skin='2009'] .wgGrid button { border-radius: 3px; }
+
+/* ── Заставка входа B1.5.3.10 ───────────────────────────────── */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #f5f3ee;
+  background:
+    radial-gradient(70% 55% at 20% 8%, rgba(226, 58, 30, 0.32), transparent 70%),
+    radial-gradient(60% 50% at 88% 12%, rgba(245, 179, 0, 0.26), transparent 72%),
+    radial-gradient(80% 70% at 60% 108%, rgba(47, 98, 216, 0.3), transparent 72%),
+    #0a0c11;
+  animation: splashIn 0.5s ease both;
+}
+.splash.is-leaving { animation: splashOut 0.45s ease forwards; }
+@keyframes splashIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splashOut { to { opacity: 0; transform: scale(1.03); } }
+.splash__stage { position: relative; z-index: 1; padding: 24px; text-align: center; }
+.splash__mark {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 18px;
+  border-radius: 26px;
+  background: linear-gradient(150deg, #ff7a52, #d8321f 62%, #a81f0f);
+  color: #fff;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  box-shadow: 0 24px 60px -18px rgba(216, 50, 31, 0.65);
+  animation: splashMark 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes splashMark {
+  from { opacity: 0; transform: translateY(14px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.splash__title { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
+.splash__title span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: splashWord 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+}
+.splash__title span:last-child { animation-delay: 0.16s; }
+@keyframes splashWord { to { opacity: 1; transform: none; } }
+.splash__lede {
+  max-width: 30ch;
+  margin: 12px auto 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(245, 243, 238, 0.72);
+  opacity: 0;
+  animation: splashIn 0.6s ease 0.5s forwards;
+}
+.splash__go {
+  min-width: 168px;
+  margin-top: 26px;
+  padding: 13px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f3ee;
+  color: #0a0c11;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0;
+  animation: splashIn 0.6s ease 0.72s forwards;
+}
+.splash__go:active { transform: scale(0.97); }
+.splash__skip {
+  display: block;
+  margin: 12px auto 0;
+  border: 0;
+  background: none;
+  color: rgba(245, 243, 238, 0.6);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash, .splash * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+}
+html[data-skin='2009'] .splash {
+  background: linear-gradient(180deg, #f7fcff 0%, #cfe6fb 60%, #a9d0f2 100%);
+  color: #123f66;
+}
+html[data-skin='2009'] .splash__mark {
+  background: linear-gradient(180deg, #eaf6ff, #8fc4ea 50%, #b8ddf7);
+  color: #0d2c46;
+  box-shadow: 0 18px 40px -18px rgba(30, 90, 140, 0.45);
+}
+html[data-skin='2009'] .splash__lede { color: #2b5677; }
+html[data-skin='2009'] .splash__go { background: #123f66; color: #fff; }
+html[data-skin='2009'] .splash__skip { color: #2b5677; }
+
 </style>
 </head>
 <body>
+
+<div class="splash" id="splash" aria-label="Metrobrowser">
+  <div class="splash__stage">
+    <div class="splash__mark" aria-hidden="true">M</div>
+    <h1 class="splash__title"><span>Metro</span><span>browser</span></h1>
+    <p class="splash__lede">Ваш маршрут по интернету. Вкладки, живые обои и MetroSearch — данные остаются на устройстве.</p>
+    <button class="splash__go" id="splashStart" type="button">Начать</button>
+    <button class="splash__skip" id="splashSkip" type="button">Пропустить</button>
+  </div>
+</div>
 
 <div class="wall" id="wall"></div>
 <div class="wall__dim" id="wallDim"></div>
@@ -883,7 +1063,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   var savedLayout = read('layout', null) || {};
   var layoutOrder = Array.isArray(savedLayout.order) && savedLayout.order.length ? savedLayout.order : defaultLayout.order.slice();
   // Старый порядок начинался с виджетов — после обновления поиск всегда сверху.
-  if (layoutOrder.indexOf('hero') === -1 || layoutOrder.indexOf('widgets') === 0) layoutOrder = defaultLayout.order.slice();
+  if (layoutOrder.indexOf('hero') === -1 || layoutOrder.indexOf('widgets') < layoutOrder.indexOf('hero')) layoutOrder = defaultLayout.order.slice();
 
   var savedWall = read('wall', null);
   if (!savedWall || !savedWall.value) savedWall = { kind: 'scene', value: WALLS[0].id, dark: true };
@@ -2006,7 +2186,38 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     if (data.type === 'wallpaper' && data.url) {
       setWall({ kind: 'image', value: String(data.url), dark: true }, true);
     }
+    if (data.type === 'custom' && data.custom) applyCustom(data.custom);
   });
+
+  /* ── Кастомизация из оболочки ──────────────────────────────── */
+
+  function applyCustom(c) {
+    var root = document.documentElement.style;
+    if (c.accent) { root.setProperty('--accent', c.accent); root.setProperty('--accent-strong', c.accent); }
+    if (c.accent2) root.setProperty('--accent-2', c.accent2);
+    if (c.accent3) root.setProperty('--accent-3', c.accent3);
+    if (c.font) root.setProperty('--home-font', c.font);
+    if (c.radius != null) root.setProperty('--radius', Math.max(0, Math.min(26, Number(c.radius) || 0)) + 'px');
+    var layer = document.getElementById('customWall');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'customWall';
+      layer.setAttribute('aria-hidden', 'true');
+      document.body.insertBefore(layer, document.body.firstChild);
+    }
+    var src = c.image ? 'url("' + c.image + '")' : (c.backdrop || 'none');
+    layer.style.backgroundImage = src;
+    layer.style.filter = 'blur(' + Math.max(0, Math.min(24, Number(c.imageBlur) || 0)) + 'px)';
+    layer.style.opacity = String(c.image ? Math.min(0.95, 0.5 + Number(c.imageDim || 0) * 0.5) : 1);
+    document.documentElement.dataset.customWall = src === 'none' ? 'off' : 'on';
+    document.documentElement.dataset.skin = c.skin === '2009' ? '2009' : 'modern';
+    document.documentElement.dataset.skinTone = c.skinTone || 'aero';
+    document.documentElement.dataset.density = c.density === 'compact' ? 'compact' : 'cozy';
+    if (c.gradient === false) root.setProperty('--accent-grad', c.accent || '');
+    else if (c.accent && c.accent2) root.setProperty('--accent-grad', 'linear-gradient(' + Math.round(c.gradAngle || 120) + 'deg, ' + c.accent + ', ' + c.accent2 + ')');
+    var glyph = document.querySelector('.search__go');
+    if (glyph) glyph.style.background = 'var(--accent-grad, linear-gradient(135deg, var(--accent), #ea7a33))';
+  }
 
   /* ── Запуск ────────────────────────────────────────────────── */
 
@@ -2032,6 +2243,36 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     setupPeek();
     movePill();
   });
+})();
+</script>
+<script>
+/* Заставка входа: показывается при каждом запуске приложения (в новой
+   вкладке браузера — один раз), чтобы вход снова начинался с заставки. */
+(function () {
+  var splash = document.getElementById('splash');
+  if (!splash) return;
+  var framed = false;
+  try { framed = window.top !== window.self; } catch (error) { framed = true; }
+  var seen = false;
+  try { seen = sessionStorage.getItem('mb.splash.seen') === '1'; } catch (error) { /* приватный режим */ }
+  if (framed || seen) { splash.remove(); return; }
+  try { sessionStorage.setItem('mb.splash.seen', '1'); } catch (error) { /* не страшно */ }
+
+  var timer = 0;
+  var done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    splash.classList.add('is-leaving');
+    setTimeout(function () { splash.remove(); }, 460);
+  }
+  document.getElementById('splashStart').addEventListener('click', finish);
+  document.getElementById('splashSkip').addEventListener('click', finish);
+  splash.addEventListener('click', function (event) {
+    if (event.target === splash) finish();
+  });
+  timer = setTimeout(finish, 6000);
 })();
 </script>
 </body>

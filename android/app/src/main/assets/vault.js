@@ -29,10 +29,10 @@
     return bytes;
   };
 
-  const deriveKey = async (password, salt) => {
+  const deriveKey = async (password, salt, rounds) => {
     const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' },
+      { name: 'PBKDF2', salt, iterations: rounds || ITERATIONS, hash: 'SHA-256' },
       base,
       { name: 'AES-GCM', length: 256 },
       false,
@@ -67,7 +67,10 @@
   const decrypt = async (payload, password) => {
     if (!payload || !payload.ct || !payload.salt || !payload.iv) throw new Error('empty');
     const payloadSalt = fromBase64(payload.salt);
-    const payloadKey = await deriveKey(password, payloadSalt);
+    /* Число итераций берём из самого файла: иначе после обновления,
+       где менялся параметр, старый менеджер паролей «ломался». */
+    const rounds = Number(payload.iteration) > 0 ? Number(payload.iteration) : ITERATIONS;
+    const payloadKey = await deriveKey(password, payloadSalt, rounds);
     const raw = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: fromBase64(payload.iv) },
       payloadKey,
@@ -174,6 +177,79 @@
       MB.store.del(STORE_KEY);
       this.lock();
       return true;
+    },
+
+    hostOf(url) {
+      try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+    },
+
+    findForUrl(url) {
+      if (!unlocked) return [];
+      const host = this.hostOf(url);
+      if (!host) return [];
+      return entries.filter((entry) => {
+        const entryHost = this.hostOf(entry.url);
+        return entryHost && (entryHost === host || host.endsWith('.' + entryHost) || entryHost.endsWith('.' + host));
+      });
+    },
+
+    async saveFromPage(data) {
+      if (!unlocked) throw new Error('locked');
+      const url = String(data?.url || '').trim();
+      const host = this.hostOf(url);
+      const row = normalizeEntry({
+        title: host || 'Сайт',
+        url,
+        login: data?.login || '',
+        password: data?.password || '',
+        note: 'Сохранено автоматически',
+      });
+      // не дублировать
+      const exists = entries.some((e) => e.url === url && e.login === row.login);
+      if (exists) return null;
+      entries = [row, ...entries];
+      await persist();
+      return { ...row };
+    },
+
+    async importBrowser(text) {
+      if (!unlocked) throw new Error('locked');
+      const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let added = 0;
+      const existing = new Set(entries.map((e) => `${e.url}|${e.login}|${e.password}`));
+      for (const line of lines) {
+        // поддержка CSV: url,login,password  или JSON-массив
+        let row = null;
+        if (line.startsWith('{') || line.startsWith('[')) {
+          try {
+            const parsed = JSON.parse(line);
+            const arr = Array.isArray(parsed) ? parsed : [parsed];
+            for (const item of arr) {
+              const entry = normalizeEntry({ title: item.title || item.name || this.hostOf(item.url || item.origin || ''), url: item.url || item.origin || '', login: item.login || item.username || item.user || '', password: item.password || item.pass || '' });
+              const sig = `${entry.url}|${entry.login}|${entry.password}`;
+              if (existing.has(sig)) continue;
+              existing.add(sig);
+              entries = [entry, ...entries];
+              added += 1;
+            }
+            continue;
+          } catch { /* fall through */ }
+        }
+        const parts = line.split(',');
+        if (parts.length >= 3) {
+          const url = parts[0].trim();
+          const login = parts[1].trim();
+          const password = parts.slice(2).join(',').trim();
+          const entry = normalizeEntry({ title: this.hostOf(url) || 'Сайт', url, login, password });
+          const sig = `${entry.url}|${entry.login}|${entry.password}`;
+          if (existing.has(sig)) continue;
+          existing.add(sig);
+          entries = [entry, ...entries];
+          added += 1;
+        }
+      }
+      await persist();
+      return added;
     },
 
     exportPayload() {

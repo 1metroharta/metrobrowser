@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.metroharta.metrobrowser"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-        versionName = "B1.5.3.9"
+        versionCode = 18
+        versionName = "B1.5.3.10"
         resourceConfigurations += listOf("ru", "en")
     }
 

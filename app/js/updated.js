@@ -1,4 +1,4 @@
-/* Metrobrowser — экран после обновления (B1.5.3.9).
+/* Metrobrowser — экран после обновления (B1.5.3.10).
    Показывается один раз: когда сохранённая версия отличается от текущей,
    то есть ровно после установки новой сборки. */
 (function () {
@@ -6,7 +6,7 @@
 
   const KEY = 'mb.versionSeen';
   const meta = document.querySelector('meta[name="version"]');
-  const current = String(meta?.content || 'B1.5.3.9')
+  const current = String(meta?.content || 'B1.5.3.10')
     .replace(/\s*beta$/i, '')
     .trim();
 
@@ -83,18 +83,36 @@
 
   const show = () => {
     if (document.getElementById('updatedone')) return;
-    const intro = document.getElementById('intro');
-    if (intro && !intro.hidden) intro.hidden = true;
     build();
+  };
+
+  /* Заставка входа и экран обновления не должны накладываться друг на
+     друга: сначала «Начать», потом «Обновление завершено». */
+  const showAfterIntro = () => {
+    const intro = document.getElementById('intro');
+    if (!intro || intro.hidden) {
+      show();
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!document.getElementById('intro')) {
+        clearInterval(timer);
+        show();
+      }
+    }, 180);
+    setTimeout(() => {
+      clearInterval(timer);
+      show();
+    }, 12000);
   };
 
   const previous = read();
   save();
   if (!previous || previous === current) return;
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(show, 420));
+    document.addEventListener('DOMContentLoaded', () => setTimeout(showAfterIntro, 420));
   } else {
-    setTimeout(show, 420);
+    setTimeout(showAfterIntro, 420);
   }
 
   window.MB = window.MB || {};

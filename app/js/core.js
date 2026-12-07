@@ -61,8 +61,8 @@
   MB.INCOGNITO = new URLSearchParams(window.location.search || '').get('incognito') === '1';
   MB.HISTORY_LIMIT = 600;
   MB.HOME_TITLE = 'Главная страница';
-  MB.APP_VERSION = 'B1.5.3.9';
-  MB.DISPLAY_VERSION = 'B1.5.3.9';
+  MB.APP_VERSION = 'B1.5.3.10';
+  MB.DISPLAY_VERSION = 'B1.5.3.10';
   MB.CHANNEL = 'beta';
   MB.UPDATE_APK = 'https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk';
   MB.UPDATE_SETUP = 'https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe';
@@ -972,7 +972,7 @@
            package.json хранит 1.5.3, 1.5.4, 1.5.7, а показываем B1.5.3.x. */
         if (version === '1.5.3') return 'B1.5.3.2';
         if (version === '1.5.4') return 'B1.5.3.4';
-        if (version === '1.5.7') return MB.DISPLAY_VERSION || 'B1.5.3.9';
+        if (version === '1.5.7') return MB.DISPLAY_VERSION || 'B1.5.3.10';
         return version;
       }
     } catch {

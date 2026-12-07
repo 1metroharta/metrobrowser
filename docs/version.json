@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "version": "B1.5.3.9",
+  "version": "B1.5.3.10",
   "published": "2026-12-07",
-  "notes": "Бета 1.5.3.9: экран «Обновление завершено» с анимацией букв, меню снизу на телефоне (справа — только на ПК), Metro AI с тремя шлюзами и повторами, исправлен менеджер паролей после обновления, тема «2009» стала голубее и покрывает весь браузер целиком.",
+  "notes": "Бета 1.5.3.10: меню на телефоне снова открывается снизу (панель прижата к нижнему краю экрана, с ручкой и закруглёнными верхними углами; справа — только на ПК), Metro AI с тремя рабочими моделями, повторами и понятным сообщением при частых запросах, вернулась заставка входа при запуске, экран «Обновление завершено» ждёт закрытия заставки, исправлены мелочи интерфейса.",
   "android": {
-    "version": "B1.5.3.9",
-    "versionCode": 17,
+    "version": "B1.5.3.10",
+    "versionCode": 18,
     "minSdk": 26,
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/android-latest/metrobrowser.apk",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/android-latest"
   },
   "desktop": {
-    "version": "B1.5.3.9",
+    "version": "B1.5.3.10",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Setup.exe",
     "portable": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Portable.exe",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"
   },
   "ios": {
-    "version": "B1.5.3.9",
+    "version": "B1.5.3.10",
     "page": "https://github.com/1metroharta/metrobrowser/releases"
   },
   "linux": {
-    "version": "B1.5.3.9",
+    "version": "B1.5.3.10",
     "url": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-x86_64.AppImage",
     "arm64": "https://github.com/1metroharta/metrobrowser/releases/download/desktop-latest/Metrobrowser-Linux-arm64.AppImage",
     "page": "https://github.com/1metroharta/metrobrowser/releases/tag/desktop-latest"

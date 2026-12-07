@@ -55,4 +55,8 @@ const translate = match ? match[1] : '';
 await put('android/app/src/main/assets/translate.js', translate);
 await put('ios/Sources/Resources/translate.js', translate);
 
-console.log('Готово: главная страница и скрипт перевода разложены.');
+/* Сейф паролей: один исходник app/js/vault.js, чтобы копия в APK не
+   отставала от веб-версии (из-за этого сейф ломался после обновления). */
+await put('android/app/src/main/assets/vault.js', await fs.readFile(path.join(ROOT, 'app', 'js', 'vault.js'), 'utf8'));
+
+console.log('Готово: главная страница, сейф и скрипт перевода разложены.');
